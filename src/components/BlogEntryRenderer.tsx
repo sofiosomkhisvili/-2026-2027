@@ -1,0 +1,389 @@
+import { useState } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  ExternalLink,
+  Maximize2,
+  Play,
+  X,
+} from 'lucide-react';
+import { ParsedBlogEntry } from '../types';
+import { SafeImage } from './SafeImage';
+
+interface BlogEntryRendererProps {
+  entry: ParsedBlogEntry;
+  onNavigateInternalUrl: (url: string) => void;
+}
+
+export function BlogEntryRenderer({
+  entry,
+  onNavigateInternalUrl,
+}: BlogEntryRendererProps) {
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [activeArcadeIndex, setActiveArcadeIndex] = useState(0);
+  const [arcadeMode, setArcadeMode] = useState<'run' | 'code' | null>(null);
+  const [isFullscreenSim, setIsFullscreenSim] = useState(false);
+
+  const handleLinkClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    href: string
+  ) => {
+    if (href.includes('roboticsclub169.blogspot.com')) {
+      e.preventDefault();
+      onNavigateInternalUrl(href);
+    }
+  };
+
+  const activeArcadeId = entry.makecodeIds[activeArcadeIndex];
+
+  return (
+    <article className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl overflow-hidden">
+      {/* Header */}
+      <div className="px-5 py-5 sm:px-7 sm:py-6 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          {entry.publishedFormatted && (
+            <div className="text-xs font-medium text-[#64748B] mb-1">
+              {entry.publishedFormatted}
+            </div>
+          )}
+          <h2 className="text-xl sm:text-2xl font-bold text-[#0F172A] leading-snug">
+            {entry.title}
+          </h2>
+        </div>
+
+        {entry.url && (
+          <a
+            href={entry.url}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+          >
+            <span>ბლოგზე ნახვა</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        )}
+      </div>
+
+      {/* Standalone Interactive HTML Page (e.g., Aerolab / Airplane Instruction) */}
+      {entry.standaloneHtml ? (
+        <div className="p-4 sm:p-6 space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xs font-medium text-[#64748B]">
+              ინტერაქტიული გვერდი ბლოგიდან
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsFullscreenSim(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#94A3B8] rounded-lg transition-colors cursor-pointer"
+            >
+              <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>მთელ ეკრანზე</span>
+            </button>
+          </div>
+          <div className="w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#FFFFFF]">
+            <iframe
+              srcDoc={entry.standaloneHtml}
+              title={entry.title}
+              className="w-full min-h-[680px] border-0"
+              sandbox="allow-scripts allow-forms allow-same-origin"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="p-5 sm:p-7 space-y-6">
+          {/* Verbatim Paragraphs */}
+          {entry.paragraphs.length > 0 && (
+            <div className="space-y-4 text-[15px] sm:text-base leading-[1.75] text-[#1E293B]">
+              {entry.paragraphs.map((runs, pIdx) => (
+                <p key={pIdx} className="break-words">
+                  {runs.map((run, rIdx) => {
+                    if (run.href) {
+                      const isInternal = run.href.includes(
+                        'roboticsclub169.blogspot.com'
+                      );
+                      return (
+                        <a
+                          key={rIdx}
+                          href={run.href}
+                          target={isInternal ? undefined : '_blank'}
+                          rel={isInternal ? undefined : 'noreferrer'}
+                          onClick={(e) => handleLinkClick(e, run.href!)}
+                          className="text-[#1D4ED8] font-medium underline underline-offset-4 decoration-[#93C5FD] hover:decoration-[#1D4ED8] transition-colors"
+                        >
+                          {run.text}
+                        </a>
+                      );
+                    }
+                    if (run.bold) {
+                      return (
+                        <strong key={rIdx} className="font-semibold text-[#0F172A]">
+                          {run.text}
+                        </strong>
+                      );
+                    }
+                    return <span key={rIdx}>{run.text}</span>;
+                  })}
+                </p>
+              ))}
+            </div>
+          )}
+
+          {/* MakeCode Arcade Projects (if page contains MakeCode embeds) */}
+          {entry.makecodeIds.length > 0 && activeArcadeId && (
+            <div className="pt-2 space-y-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {entry.makecodeIds.map((mcId, idx) => {
+                  const selected = idx === activeArcadeIndex;
+                  return (
+                    <button
+                      key={mcId}
+                      type="button"
+                      onClick={() => {
+                        setActiveArcadeIndex(idx);
+                        setArcadeMode('run');
+                      }}
+                      className={`px-3.5 py-2 min-h-[44px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer font-mono tabular-nums ${
+                        selected
+                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                          : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#94A3B8]'
+                      }`}
+                    >
+                      {idx === 0 && entry.makecodeIds.length > 1
+                        ? 'საწყისი'
+                        : `პროექტი ${idx + 1}`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-mono text-[#475569]">
+                    MakeCode Arcade · {activeArcadeId}
+                  </span>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setArcadeMode('run')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border cursor-pointer ${
+                        arcadeMode === 'run'
+                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                          : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#0F172A]'
+                      }`}
+                    >
+                      <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>სიმულატორი</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setArcadeMode('code')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border cursor-pointer ${
+                        arcadeMode === 'code'
+                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
+                          : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#0F172A]'
+                      }`}
+                    >
+                      <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>კოდი</span>
+                    </button>
+
+                    <a
+                      href={`https://arcade.makecode.com/#pub:${activeArcadeId}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border bg-[#FFFFFF] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]"
+                    >
+                      <span>რედაქტირება</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                </div>
+
+                {arcadeMode ? (
+                  <div className="aspect-[4/3] sm:aspect-[16/10] w-full rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#0F172A]">
+                    <iframe
+                      key={`${activeArcadeId}-${arcadeMode}`}
+                      src={
+                        arcadeMode === 'code'
+                          ? `https://arcade.makecode.com/---codeembed#pub:${activeArcadeId}`
+                          : `https://arcade.makecode.com/---run?id=${activeArcadeId}`
+                      }
+                      title={`MakeCode Arcade ${activeArcadeId}`}
+                      className="w-full h-full border-0"
+                      allowFullScreen
+                      sandbox="allow-popups allow-forms allow-scripts allow-same-origin"
+                    />
+                  </div>
+                ) : (
+                  <div className="py-12 px-4 text-center bg-[#FFFFFF] rounded-lg border border-[#E2E8F0]">
+                    <p className="text-sm text-[#475569] mb-4">
+                      მობილურში სწრაფად გახსნისთვის თამაში იტვირთება ღილაკზე დაჭერისას.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setArcadeMode('run')}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg cursor-pointer"
+                    >
+                      <Play className="w-4 h-4 fill-current" aria-hidden="true" />
+                      <span>სიმულატორის გაშვება</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* YouTube & Blogger Videos */}
+          {(entry.youtubeEmbeds.length > 0 || entry.bloggerVideoEmbeds.length > 0) && (
+            <div className="space-y-4">
+              {entry.youtubeEmbeds.map((src, idx) => (
+                <div
+                  key={`yt-${idx}`}
+                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#0F172A]"
+                >
+                  <iframe
+                    src={src}
+                    title={`${entry.title} ვიდეო ${idx + 1}`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ))}
+
+              {entry.bloggerVideoEmbeds.map((src, idx) => (
+                <div
+                  key={`bv-${idx}`}
+                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#0F172A]"
+                >
+                  <iframe
+                    src={src}
+                    title={`${entry.title} კლუბის ვიდეო ${idx + 1}`}
+                    className="w-full h-full border-0"
+                    allowFullScreen
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Real Club Photos from Blog */}
+          {entry.images.length > 0 && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {entry.images.map((imgUrl, idx) => (
+                  <button
+                    key={imgUrl}
+                    type="button"
+                    onClick={() => setLightboxIndex(idx)}
+                    className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#F1F5F9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+                  >
+                    <SafeImage
+                      src={imgUrl}
+                      alt={`${entry.title} — ფოტო ${idx + 1}`}
+                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Photo Lightbox */}
+      {lightboxIndex !== null && entry.images[lightboxIndex] && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/90 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxIndex(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIndex(null)}
+            aria-label="დახურვა"
+            className="absolute top-4 right-4 w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          {entry.images.length > 1 && (
+            <>
+              <button
+                type="button"
+                aria-label="წინა ფოტო"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex(
+                    (lightboxIndex - 1 + entry.images.length) %
+                      entry.images.length
+                  );
+                }}
+                className="absolute left-3 sm:left-6 w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <ChevronLeft className="w-6 h-6" />
+              </button>
+
+              <button
+                type="button"
+                aria-label="შემდეგი ფოტო"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxIndex((lightboxIndex + 1) % entry.images.length);
+                }}
+                className="absolute right-3 sm:right-6 w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
+              >
+                <ChevronRight className="w-6 h-6" />
+              </button>
+            </>
+          )}
+
+          <div
+            className="max-w-4xl max-h-[85vh] overflow-hidden rounded-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <img
+              src={entry.images[lightboxIndex]}
+              alt={`${entry.title} — ფოტო ${lightboxIndex + 1}`}
+              referrerPolicy="no-referrer"
+              className="max-w-full max-h-[85vh] object-contain"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Fullscreen Simulator Modal */}
+      {isFullscreenSim && entry.standaloneHtml && (
+        <div
+          className="fixed inset-0 z-50 bg-[#FFFFFF] flex flex-col"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="h-14 px-4 border-b border-[#E2E8F0] flex items-center justify-between">
+            <span className="text-sm font-bold text-[#0F172A] truncate">
+              {entry.title}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsFullscreenSim(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[40px] text-xs font-semibold text-[#0F172A] bg-[#F1F5F9] rounded-lg cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span>დახურვა</span>
+            </button>
+          </div>
+          <iframe
+            srcDoc={entry.standaloneHtml}
+            title={entry.title}
+            className="flex-1 w-full border-0"
+            sandbox="allow-scripts allow-forms allow-same-origin"
+          />
+        </div>
+      )}
+    </article>
+  );
+}
