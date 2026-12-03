@@ -2,68 +2,51 @@ import { ExternalLink } from 'lucide-react';
 import { MainSection } from '../types';
 
 interface FooterProps {
-  syncedAt: string;
   onSelectSection: (section: MainSection) => void;
 }
 
-export function Footer({ syncedAt, onSelectSection }: FooterProps) {
-  const formattedSync = syncedAt
-    ? new Date(syncedAt).toLocaleString('ka-GE', {
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      })
-    : '';
-
+export function Footer({ onSelectSection }: FooterProps) {
   return (
-    <footer className="bg-[#FFFFFF] border-t border-[#E2E8F0] py-8 sm:py-10">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <div className="text-sm font-bold text-[#0F172A]">
-            169-ე საჯარო სკოლის რობოტიკის კლუბი
-          </div>
-          {formattedSync && (
-            <p className="mt-1 text-xs text-[#64748B]">
-              ბოლო სინქრონიზაცია ბლოგთან: {formattedSync}
-            </p>
-          )}
+    <footer className="bg-[#f4f4f4] border-t border-[#e0e8f0] px-4 sm:px-7 py-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="text-sm font-bold text-[#180f48]">
+          169-ე საჯარო სკოლის რობოტიკის კლუბი
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#475569]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#2b167a]">
           <button
             type="button"
             onClick={() => onSelectSection('home')}
-            className="hover:text-[#0F172A] cursor-pointer"
+            className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
-            სახლი
+            სახლი 🏠
           </button>
           <button
             type="button"
             onClick={() => onSelectSection('meetings')}
-            className="hover:text-[#0F172A] cursor-pointer"
+            className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
-            ჩვენი შეხვედრები
+            ჩვენი შეხვედრები 🤖
           </button>
           <button
             type="button"
             onClick={() => onSelectSection('resources')}
-            className="hover:text-[#0F172A] cursor-pointer"
+            className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
-            რესურსები
+            რესურსები 🎥
           </button>
           <button
             type="button"
-            onClick={() => onSelectSection('inventors')}
-            className="hover:text-[#0F172A] cursor-pointer"
+            onClick={() => onSelectSection('projects')}
+            className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
-            გამომგონებლები
+            მოსწავლეთა პროექტები 💻
           </button>
           <a
             href="https://roboticsclub169.blogspot.com"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 text-[#1D4ED8] hover:text-[#1E40AF]"
+            className="inline-flex items-center gap-1 text-[#1e7898] hover:text-[#2b167a] hover:underline"
           >
             <span>roboticsclub169.blogspot.com</span>
             <ExternalLink className="w-3 h-3" aria-hidden="true" />

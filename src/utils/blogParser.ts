@@ -1,4 +1,4 @@
-import { InlineRun, ParsedBlogEntry, ParsedLink, RawBlogEntry } from '../types';
+import { InlineRun, ParsedBlogEntry, ParsedImageItem, ParsedLink, RawBlogEntry } from '../types';
 
 function upgradeBloggerImageUrl(url: string): string {
   // Replace small Blogger thumbnails (e.g. /s320/, /w200-h127/, /w151-h200/) with /s1400/
@@ -107,6 +107,7 @@ export function parseBlogEntry(
       slug,
       paragraphs: [],
       images: [],
+      imageItems: [],
       youtubeEmbeds: [],
       bloggerVideoEmbeds: [],
       makecodeIds: [],
@@ -121,18 +122,41 @@ export function parseBlogEntry(
   );
   const root = doc.getElementById('__blog_root')!;
 
-  // 1. Images (prefer parent <a href> high-res Blogger image if available)
+  // 1. Images + optional caption (.tr-caption / figcaption) + optional project href
   const imageSet = new Set<string>();
+  const imageItems: ParsedImageItem[] = [];
+  const imageKeySet = new Set<string>();
+
   root.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') ?? '';
     const parentAnchor = img.closest('a');
     const anchorHref = parentAnchor?.getAttribute('href') ?? '';
-    const bestUrl =
-      anchorHref && anchorHref.includes('blogger.googleusercontent.com')
-        ? anchorHref
-        : src;
-    if (bestUrl) {
-      imageSet.add(upgradeBloggerImageUrl(bestUrl));
+    const isBloggerImgLink = anchorHref.includes('blogger.googleusercontent.com');
+    const bestUrl = isBloggerImgLink ? anchorHref : src;
+    if (!bestUrl) return;
+
+    const upgradedUrl = upgradeBloggerImageUrl(bestUrl);
+    const projectHref = anchorHref && !isBloggerImgLink ? anchorHref : undefined;
+
+    const captionContainer = img.closest('table.tr-caption-container');
+    const captionEl =
+      captionContainer?.querySelector('.tr-caption') ??
+      img.closest('figure')?.querySelector('figcaption');
+    const captionText = captionEl?.textContent
+      ?.replace(/\u00a0/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const caption = captionText || undefined;
+
+    imageSet.add(upgradedUrl);
+    const itemKey = `${upgradedUrl}|${projectHref ?? ''}|${caption ?? ''}`;
+    if (!imageKeySet.has(itemKey)) {
+      imageKeySet.add(itemKey);
+      imageItems.push({
+        src: upgradedUrl,
+        caption,
+        href: projectHref,
+      });
     }
   });
 
@@ -167,11 +191,37 @@ export function parseBlogEntry(
     });
   });
 
-  // 4. Paragraphs (verbatim blocks)
+  // 4. Paragraphs (verbatim blocks, excluding image captions already attached to imageItems)
   const paragraphs: InlineRun[][] = [];
-  const blockTags = new Set(['p', 'div', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4']);
+  const blockTags = new Set([
+    'p',
+    'div',
+    'li',
+    'blockquote',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'table',
+    'figure',
+  ]);
+
+  const shouldSkipElement = (el: Element): boolean => {
+    if (el.classList.contains('tr-caption-container') && el.querySelector('img')) {
+      return true;
+    }
+    if (el.classList.contains('tr-caption') && el.closest('table.tr-caption-container')?.querySelector('img')) {
+      return true;
+    }
+    if (el.tagName.toLowerCase() === 'figcaption' && el.closest('figure')?.querySelector('img')) {
+      return true;
+    }
+    return false;
+  };
 
   const collectBlocks = (parent: Element) => {
+    if (shouldSkipElement(parent)) return;
+
     const children = Array.from(parent.children);
     const hasBlockChildren = children.some((c) =>
       blockTags.has(c.tagName.toLowerCase())
@@ -201,30 +251,42 @@ export function parseBlogEntry(
     };
 
     Array.from(parent.childNodes).forEach((node) => {
-      if (
-        node.nodeType === Node.ELEMENT_NODE &&
-        blockTags.has((node as Element).tagName.toLowerCase())
-      ) {
-        flushBuffer();
-        collectBlocks(node as Element);
-      } else {
-        inlineBuffer.push(node);
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const el = node as Element;
+        if (shouldSkipElement(el)) {
+          flushBuffer();
+          return;
+        }
+        if (blockTags.has(el.tagName.toLowerCase())) {
+          flushBuffer();
+          collectBlocks(el);
+          return;
+        }
       }
+      inlineBuffer.push(node);
     });
     flushBuffer();
   };
 
   collectBlocks(root);
 
-  // Deduplicate identical consecutive paragraphs
+  // Deduplicate identical consecutive paragraphs and strip orphan embed labels
+  // (e.g. "1.", "2,", "x" that originally sat right above extracted MakeCode iframes)
   const uniqueParagraphs: InlineRun[][] = [];
   for (const p of paragraphs) {
     const txt = p.map((r) => r.text).join('').trim();
+    if (!txt) continue;
+    if (
+      makecodeSet.size > 0 &&
+      (/^(\d+\s*[.,:)\-]*)$/.test(txt) || txt.toLowerCase() === 'x')
+    ) {
+      continue;
+    }
     const prevTxt = uniqueParagraphs[uniqueParagraphs.length - 1]
       ?.map((r) => r.text)
       .join('')
       .trim();
-    if (txt && txt !== prevTxt) {
+    if (txt !== prevTxt) {
       uniqueParagraphs.push(p);
     }
   }
@@ -239,6 +301,7 @@ export function parseBlogEntry(
     slug,
     paragraphs: uniqueParagraphs,
     images: Array.from(imageSet),
+    imageItems,
     youtubeEmbeds: Array.from(youtubeSet),
     bloggerVideoEmbeds: bloggerVideosMap[fileName] ?? [],
     makecodeIds: Array.from(makecodeSet),

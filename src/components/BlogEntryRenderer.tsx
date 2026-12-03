@@ -38,16 +38,16 @@ export function BlogEntryRenderer({
   const activeArcadeId = entry.makecodeIds[activeArcadeIndex];
 
   return (
-    <article className="bg-[#FFFFFF] border border-[#E2E8F0] rounded-xl overflow-hidden">
+    <article className="bg-[#FFFFFF] border border-[#dce8f5] rounded-xl overflow-hidden shadow-[0_1px_6px_rgba(24,15,72,0.06)]">
       {/* Header */}
-      <div className="px-5 py-5 sm:px-7 sm:py-6 border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="px-5 py-5 sm:px-7 sm:py-6 border-b border-[#e8f0f8] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           {entry.publishedFormatted && (
-            <div className="text-xs font-medium text-[#64748B] mb-1">
+            <div className="text-xs font-bold text-[#595959] mb-1">
               {entry.publishedFormatted}
             </div>
           )}
-          <h2 className="text-xl sm:text-2xl font-bold text-[#0F172A] leading-snug">
+          <h2 className="text-xl sm:text-2xl font-bold text-[#1e7898] leading-snug">
             {entry.title}
           </h2>
         </div>
@@ -57,7 +57,7 @@ export function BlogEntryRenderer({
             href={entry.url}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#475569] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2b167a] hover:text-[#6188dc] transition-colors whitespace-nowrap shrink-0"
           >
             <span>ბლოგზე ნახვა</span>
             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -69,19 +69,19 @@ export function BlogEntryRenderer({
       {entry.standaloneHtml ? (
         <div className="p-4 sm:p-6 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-[#64748B]">
+            <span className="text-xs font-medium text-[#595959]">
               ინტერაქტიული გვერდი ბლოგიდან
             </span>
             <button
               type="button"
               onClick={() => setIsFullscreenSim(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#0F172A] bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#94A3B8] rounded-lg transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] text-xs font-semibold text-[#2b167a] bg-[#f0f8ff] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>მთელ ეკრანზე</span>
             </button>
           </div>
-          <div className="w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#FFFFFF]">
+          <div className="w-full rounded-xl overflow-hidden border border-[#dce8f5] bg-[#FFFFFF]">
             <iframe
               srcDoc={entry.standaloneHtml}
               title={entry.title}
@@ -92,9 +92,43 @@ export function BlogEntryRenderer({
         </div>
       ) : (
         <div className="p-5 sm:p-7 space-y-6">
-          {/* Verbatim Paragraphs */}
+          {/* 1. YouTube & Blogger Videos (right below title, matching the blog) */}
+          {(entry.youtubeEmbeds.length > 0 || entry.bloggerVideoEmbeds.length > 0) && (
+            <div className="space-y-4">
+              {entry.youtubeEmbeds.map((src, idx) => (
+                <div
+                  key={`yt-${idx}`}
+                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#dce8f5] bg-[#180f48]"
+                >
+                  <iframe
+                    src={src}
+                    title={`${entry.title} ვიდეო ${idx + 1}`}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ))}
+
+              {entry.bloggerVideoEmbeds.map((src, idx) => (
+                <div
+                  key={`bv-${idx}`}
+                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#dce8f5] bg-[#180f48]"
+                >
+                  <iframe
+                    src={src}
+                    title={`${entry.title} კლუბის ვიდეო ${idx + 1}`}
+                    className="w-full h-full border-0"
+                    allowFullScreen
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 2. Verbatim Article Paragraphs */}
           {entry.paragraphs.length > 0 && (
-            <div className="space-y-4 text-[15px] sm:text-base leading-[1.75] text-[#1E293B]">
+            <div className="space-y-4 text-[15px] sm:text-base leading-[1.7] text-[#222222]">
               {entry.paragraphs.map((runs, pIdx) => (
                 <p key={pIdx} className="break-words">
                   {runs.map((run, rIdx) => {
@@ -109,7 +143,7 @@ export function BlogEntryRenderer({
                           target={isInternal ? undefined : '_blank'}
                           rel={isInternal ? undefined : 'noreferrer'}
                           onClick={(e) => handleLinkClick(e, run.href!)}
-                          className="text-[#1D4ED8] font-medium underline underline-offset-4 decoration-[#93C5FD] hover:decoration-[#1D4ED8] transition-colors"
+                          className="text-[#2b167a] hover:text-[#6188dc] font-medium underline underline-offset-4 decoration-[#b9d8ee] hover:decoration-[#6188dc] transition-colors"
                         >
                           {run.text}
                         </a>
@@ -117,7 +151,7 @@ export function BlogEntryRenderer({
                     }
                     if (run.bold) {
                       return (
-                        <strong key={rIdx} className="font-semibold text-[#0F172A]">
+                        <strong key={rIdx} className="font-bold text-[#180f48]">
                           {run.text}
                         </strong>
                       );
@@ -145,8 +179,8 @@ export function BlogEntryRenderer({
                       }}
                       className={`px-3.5 py-2 min-h-[44px] text-xs font-semibold rounded-lg border transition-colors cursor-pointer font-mono tabular-nums ${
                         selected
-                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                          : 'bg-[#F8FAFC] border-[#E2E8F0] text-[#334155] hover:border-[#94A3B8]'
+                          ? 'bg-[#2b167a] border-[#2b167a] text-white'
+                          : 'bg-[#f0f8ff] border-[#b9d8ee] text-[#2b167a] hover:bg-[#d6eaf8]'
                       }`}
                     >
                       {idx === 0 && entry.makecodeIds.length > 1
@@ -157,7 +191,7 @@ export function BlogEntryRenderer({
                 })}
               </div>
 
-              <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-4 space-y-3">
+              <div className="bg-[#f0f8ff] border border-[#dce8f5] rounded-xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-mono text-[#475569]">
                     MakeCode Arcade · {activeArcadeId}
@@ -169,8 +203,8 @@ export function BlogEntryRenderer({
                       onClick={() => setArcadeMode('run')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border cursor-pointer ${
                         arcadeMode === 'run'
-                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                          : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#0F172A]'
+                          ? 'bg-[#2b167a] border-[#2b167a] text-white'
+                          : 'bg-[#FFFFFF] border-[#dce8f5] text-[#222222]'
                       }`}
                     >
                       <Play className="w-3.5 h-3.5" aria-hidden="true" />
@@ -182,8 +216,8 @@ export function BlogEntryRenderer({
                       onClick={() => setArcadeMode('code')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border cursor-pointer ${
                         arcadeMode === 'code'
-                          ? 'bg-[#1D4ED8] border-[#1D4ED8] text-white'
-                          : 'bg-[#FFFFFF] border-[#E2E8F0] text-[#0F172A]'
+                          ? 'bg-[#2b167a] border-[#2b167a] text-white'
+                          : 'bg-[#FFFFFF] border-[#dce8f5] text-[#222222]'
                       }`}
                     >
                       <Code2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -194,7 +228,7 @@ export function BlogEntryRenderer({
                       href={`https://arcade.makecode.com/#pub:${activeArcadeId}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border bg-[#FFFFFF] border-[#E2E8F0] text-[#475569] hover:text-[#0F172A]"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] text-xs font-semibold rounded-lg border bg-[#FFFFFF] border-[#dce8f5] text-[#2b167a] hover:text-[#6188dc]"
                     >
                       <span>რედაქტირება</span>
                       <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
@@ -203,7 +237,7 @@ export function BlogEntryRenderer({
                 </div>
 
                 {arcadeMode ? (
-                  <div className="aspect-[4/3] sm:aspect-[16/10] w-full rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#0F172A]">
+                  <div className="aspect-[4/3] sm:aspect-[16/10] w-full rounded-lg overflow-hidden border border-[#dce8f5] bg-[#180f48]">
                     <iframe
                       key={`${activeArcadeId}-${arcadeMode}`}
                       src={
@@ -218,14 +252,14 @@ export function BlogEntryRenderer({
                     />
                   </div>
                 ) : (
-                  <div className="py-12 px-4 text-center bg-[#FFFFFF] rounded-lg border border-[#E2E8F0]">
+                  <div className="py-12 px-4 text-center bg-[#FFFFFF] rounded-lg border border-[#dce8f5]">
                     <p className="text-sm text-[#475569] mb-4">
                       მობილურში სწრაფად გახსნისთვის თამაში იტვირთება ღილაკზე დაჭერისას.
                     </p>
                     <button
                       type="button"
                       onClick={() => setArcadeMode('run')}
-                      className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] rounded-lg cursor-pointer"
+                      className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[44px] text-sm font-semibold text-white bg-[#2b167a] hover:bg-[#1e0f58] rounded-lg cursor-pointer"
                     >
                       <Play className="w-4 h-4 fill-current" aria-hidden="true" />
                       <span>სიმულატორის გაშვება</span>
@@ -236,58 +270,66 @@ export function BlogEntryRenderer({
             </div>
           )}
 
-          {/* YouTube & Blogger Videos */}
-          {(entry.youtubeEmbeds.length > 0 || entry.bloggerVideoEmbeds.length > 0) && (
-            <div className="space-y-4">
-              {entry.youtubeEmbeds.map((src, idx) => (
-                <div
-                  key={`yt-${idx}`}
-                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#0F172A]"
-                >
-                  <iframe
-                    src={src}
-                    title={`${entry.title} ვიდეო ${idx + 1}`}
-                    className="w-full h-full border-0"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                  />
-                </div>
-              ))}
-
-              {entry.bloggerVideoEmbeds.map((src, idx) => (
-                <div
-                  key={`bv-${idx}`}
-                  className="aspect-video w-full rounded-xl overflow-hidden border border-[#E2E8F0] bg-[#0F172A]"
-                >
-                  <iframe
-                    src={src}
-                    title={`${entry.title} კლუბის ვიდეო ${idx + 1}`}
-                    className="w-full h-full border-0"
-                    allowFullScreen
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Real Club Photos from Blog */}
-          {entry.images.length > 0 && (
+          {/* 3. Real Club Photos / Captioned Student Projects from Blog (at the bottom) */}
+          {entry.imageItems.length > 0 && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {entry.images.map((imgUrl, idx) => (
-                  <button
-                    key={imgUrl}
-                    type="button"
-                    onClick={() => setLightboxIndex(idx)}
-                    className="group relative aspect-[4/3] rounded-lg overflow-hidden border border-[#E2E8F0] bg-[#F1F5F9] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-                  >
-                    <SafeImage
-                      src={imgUrl}
-                      alt={`${entry.title} — ფოტო ${idx + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
-                    />
-                  </button>
-                ))}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                {entry.imageItems.map((item, idx) => {
+                  if (item.href) {
+                    const isInternal = item.href.includes('roboticsclub169.blogspot.com');
+                    return (
+                      <a
+                        key={`${item.src}-${idx}`}
+                        href={item.href}
+                        target={isInternal ? undefined : '_blank'}
+                        rel={isInternal ? undefined : 'noreferrer'}
+                        onClick={(e) => handleLinkClick(e, item.href!)}
+                        className="group rounded-xl overflow-hidden bg-[#FFFFFF] border border-[#dce8f5] shadow-[1px_1px_5px_rgba(0,0,0,0.08)] hover:border-[#3399bb] hover:shadow-md transition-all flex flex-col focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+                      >
+                        <div className="aspect-[4/3] w-full overflow-hidden bg-[#f0f8ff] p-1.5 pb-0">
+                          <div className="w-full h-full overflow-hidden rounded-lg">
+                            <SafeImage
+                              src={item.src}
+                              alt={item.caption ?? `${entry.title} — პროექტი ${idx + 1}`}
+                              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                            />
+                          </div>
+                        </div>
+                        <div className="px-3 py-2.5 flex items-center justify-between gap-2 bg-[#FFFFFF]">
+                          <span className="text-sm font-bold text-[#180f48] group-hover:text-[#2b167a] leading-snug">
+                            {item.caption ?? `პროექტი ${idx + 1}`}
+                          </span>
+                          <ExternalLink
+                            className="w-3.5 h-3.5 shrink-0 text-[#1e7898]"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </a>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={`${item.src}-${idx}`}
+                      type="button"
+                      onClick={() => setLightboxIndex(idx)}
+                      className="group rounded-lg overflow-hidden bg-[#FFFFFF] p-1.5 border border-[#e2e8e8] shadow-[1px_1px_5px_rgba(0,0,0,0.08)] cursor-pointer flex flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden rounded">
+                        <SafeImage
+                          src={item.src}
+                          alt={item.caption ?? `${entry.title} — ფოტო ${idx + 1}`}
+                          className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.03]"
+                        />
+                      </div>
+                      {item.caption && (
+                        <span className="mt-1.5 px-1 text-xs sm:text-sm font-semibold text-[#180f48] leading-snug">
+                          {item.caption}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -295,7 +337,7 @@ export function BlogEntryRenderer({
       )}
 
       {/* Photo Lightbox */}
-      {lightboxIndex !== null && entry.images[lightboxIndex] && (
+      {lightboxIndex !== null && entry.imageItems[lightboxIndex] && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/90 p-4"
           role="dialog"
@@ -311,7 +353,7 @@ export function BlogEntryRenderer({
             <X className="w-5 h-5" />
           </button>
 
-          {entry.images.length > 1 && (
+          {entry.imageItems.length > 1 && (
             <>
               <button
                 type="button"
@@ -319,8 +361,8 @@ export function BlogEntryRenderer({
                 onClick={(e) => {
                   e.stopPropagation();
                   setLightboxIndex(
-                    (lightboxIndex - 1 + entry.images.length) %
-                      entry.images.length
+                    (lightboxIndex - 1 + entry.imageItems.length) %
+                      entry.imageItems.length
                   );
                 }}
                 className="absolute left-3 sm:left-6 w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
@@ -333,7 +375,7 @@ export function BlogEntryRenderer({
                 aria-label="შემდეგი ფოტო"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setLightboxIndex((lightboxIndex + 1) % entry.images.length);
+                  setLightboxIndex((lightboxIndex + 1) % entry.imageItems.length);
                 }}
                 className="absolute right-3 sm:right-6 w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white/10 text-white hover:bg-white/20 cursor-pointer"
               >
@@ -343,15 +385,23 @@ export function BlogEntryRenderer({
           )}
 
           <div
-            className="max-w-4xl max-h-[85vh] overflow-hidden rounded-xl"
+            className="max-w-4xl max-h-[85vh] overflow-hidden rounded-xl flex flex-col items-center gap-3"
             onClick={(e) => e.stopPropagation()}
           >
             <img
-              src={entry.images[lightboxIndex]}
-              alt={`${entry.title} — ფოტო ${lightboxIndex + 1}`}
+              src={entry.imageItems[lightboxIndex].src}
+              alt={
+                entry.imageItems[lightboxIndex].caption ??
+                `${entry.title} — ფოტო ${lightboxIndex + 1}`
+              }
               referrerPolicy="no-referrer"
-              className="max-w-full max-h-[85vh] object-contain"
+              className="max-w-full max-h-[80vh] object-contain rounded-xl"
             />
+            {entry.imageItems[lightboxIndex].caption && (
+              <div className="text-sm font-semibold text-white text-center px-3 py-1.5 rounded-lg bg-black/50">
+                {entry.imageItems[lightboxIndex].caption}
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -1,27 +1,24 @@
 import { useState } from 'react';
-import { Menu, RefreshCw, X } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { MainSection } from '../types';
+import { SafeImage } from './SafeImage';
+
+export const BLOG_ROBOT_ICON_URL =
+  'https://blogger.googleusercontent.com/img/a/AVvXsEgPBvMPRBU4EcFDD8alDshkMkVeXO2-KADMuCgzmewpZNSh_iootYNw8H0ERYY5U7pkvjk67LJxAyDBPLB3xF9ZusW3dqAA-n07dWpdqtEZzrB5OeKl8h2RWjt7NQBZq9vgRLbyUNaVJE5zRbFomtstcLDPIkvMwKwgMLEJliCCYcvF2Jcp7m8b7eSkJ3rd=s200';
 
 interface NavbarProps {
   activeSection: MainSection;
   onSelectSection: (section: MainSection) => void;
-  onSync: () => void;
-  isSyncing: boolean;
 }
 
 const NAV_ITEMS: Array<{ id: MainSection; label: string }> = [
-  { id: 'home', label: 'სახლი' },
-  { id: 'meetings', label: 'ჩვენი შეხვედრები' },
-  { id: 'resources', label: 'რესურსები' },
-  { id: 'inventors', label: 'გამომგონებლები' },
+  { id: 'home', label: 'სახლი 🏠' },
+  { id: 'meetings', label: 'ჩვენი შეხვედრები 🤖' },
+  { id: 'resources', label: 'რესურსები 🎥' },
+  { id: 'projects', label: 'მოსწავლეთა პროექტები 💻' },
 ];
 
-export function Navbar({
-  activeSection,
-  onSelectSection,
-  onSync,
-  isSyncing,
-}: NavbarProps) {
+export function Navbar({ activeSection, onSelectSection }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const handleNav = (id: MainSection) => {
@@ -31,21 +28,30 @@ export function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-[#FFFFFF]/95 backdrop-blur-sm border-b border-[#E2E8F0]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line brand wordmark */}
+    <header className="bg-[#d6eaf8] border-b border-[#b9d8ee]">
+      <div className="px-4 sm:px-7 py-3.5 sm:py-4 flex items-center justify-between gap-4 sm:gap-6">
+        {/* Blog Robot Icon + Wordmark */}
         <button
           type="button"
           onClick={() => handleNav('home')}
-          className="text-left text-base sm:text-lg font-bold tracking-tight text-[#0F172A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-sm"
+          className="inline-flex items-center gap-3 text-left whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a] rounded-lg"
         >
-          რობოტიკის კლუბი
+          <span className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl overflow-hidden bg-[#FFFFFF] border border-[#b9d8ee] p-0.5 shadow-sm shrink-0">
+            <SafeImage
+              src={BLOG_ROBOT_ICON_URL}
+              alt="რობოტიკის კლუბის რობოტი"
+              className="w-full h-full object-contain"
+            />
+          </span>
+          <span className="text-lg sm:text-2xl font-bold tracking-tight text-[#1e7898] drop-shadow-[0_1px_0_rgba(255,255,255,0.6)]">
+            რობოტიკის კლუბი
+          </span>
         </button>
 
-        {/* Zone 2: Exact main blog navigation links */}
+        {/* Top navigation tabs synced with roboticsclub169.blogspot.com */}
         <nav
           aria-label="მთავარი ნავიგაცია"
-          className="hidden md:flex items-center gap-6 text-sm font-medium"
+          className="hidden md:flex items-center gap-2 lg:gap-3 text-sm font-semibold"
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.id;
@@ -54,10 +60,10 @@ export function Navbar({
                 key={item.id}
                 type="button"
                 onClick={() => handleNav(item.id)}
-                className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-sm ${
+                className={`px-3 py-2 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a] ${
                   isActive
-                    ? 'text-[#1D4ED8] font-semibold underline underline-offset-8 decoration-2 decoration-[#1D4ED8]'
-                    : 'text-[#475569] hover:text-[#0F172A] hover:underline underline-offset-8 decoration-[#CBD5E1]'
+                    ? 'bg-[#FFFFFF] text-[#2b167a] shadow-sm'
+                    : 'text-[#1b4965] hover:text-[#2b167a] hover:bg-[#FFFFFF]/60'
                 }`}
               >
                 {item.label}
@@ -66,36 +72,21 @@ export function Navbar({
           })}
         </nav>
 
-        {/* Zone 3: Single primary sync button + mobile menu toggle */}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onSync}
-            disabled={isSyncing}
-            className="hidden sm:inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] focus-visible:ring-offset-2"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`}
-              aria-hidden="true"
-            />
-            <span>{isSyncing ? 'სინქრონიზდება...' : 'სინქრონიზაცია'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? 'მენიუს დახურვა' : 'მენიუს გახსნა'}
-            className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg text-[#0F172A] hover:bg-[#F1F5F9] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
-          >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </button>
-        </div>
+        {/* Mobile Menu Button */}
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          aria-expanded={mobileOpen}
+          aria-label={mobileOpen ? 'მენიუს დახურვა' : 'მენიუს გახსნა'}
+          className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-lg bg-[#FFFFFF]/80 text-[#180f48] hover:bg-[#FFFFFF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+        >
+          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
       </div>
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#E2E8F0] bg-[#FFFFFF] px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-[#b9d8ee] bg-[#f0f8ff] px-4 py-3">
           <nav aria-label="მობილური ნავიგაცია" className="flex flex-col space-y-1">
             {NAV_ITEMS.map((item) => {
               const isActive = activeSection === item.id;
@@ -104,10 +95,10 @@ export function Navbar({
                   key={item.id}
                   type="button"
                   onClick={() => handleNav(item.id)}
-                  className={`flex items-center min-h-[44px] px-3 rounded-lg text-sm text-left transition-colors cursor-pointer ${
+                  className={`flex items-center min-h-[44px] px-3.5 rounded-lg text-sm text-left transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#EFF6FF] text-[#1D4ED8] font-semibold'
-                      : 'text-[#334155] hover:bg-[#F1F5F9] font-medium'
+                      ? 'bg-[#d6eaf8] text-[#2b167a] font-bold'
+                      : 'text-[#222222] hover:bg-[#e5f1fb] font-medium'
                   }`}
                 >
                   {item.label}
@@ -115,26 +106,6 @@ export function Navbar({
               );
             })}
           </nav>
-
-          <div className="pt-2 border-t border-[#E2E8F0]">
-            <button
-              type="button"
-              onClick={() => {
-                setMobileOpen(false);
-                onSync();
-              }}
-              disabled={isSyncing}
-              className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-semibold text-white bg-[#1D4ED8] hover:bg-[#1E40AF] disabled:opacity-60 rounded-lg transition-colors cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`}
-                aria-hidden="true"
-              />
-              <span>
-                {isSyncing ? 'სინქრონიზდება...' : 'ბლოგთან სინქრონიზაცია'}
-              </span>
-            </button>
-          </div>
         </div>
       )}
     </header>

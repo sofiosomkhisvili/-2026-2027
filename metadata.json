@@ -1,6 +1,8 @@
 {
   "name": "169-ე სკოლის რობოტიკის კლუბი",
-  "description": "169-ე საჯარო სკოლის რობოტიკისა და STEAM განათლების კლუბის ვებგვერდი — შეხვედრები, მოსწავლეთა პროექტები, აეროლაბი და სასწავლო რესურსები.",
+  "description": "169-ე საჯარო სკოლის რობოტიკისა კლუბის ვებგვერდი",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

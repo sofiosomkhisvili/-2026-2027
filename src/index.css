@@ -18,8 +18,90 @@
   }
 }
 
+/* Thematic Robotics & STEM outer background: PCB circuits, gears, microchips & subtle multi-tone glow */
+.blog-outer-bg {
+  background-color: #160d42;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' viewBox='0 0 220 220'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3C!-- Blueprint grid dots --%3E%3Ccircle cx='10' cy='10' r='1.2' fill='%2360a5fa' opacity='0.22'/%3E%3Ccircle cx='110' cy='10' r='1.2' fill='%2360a5fa' opacity='0.22'/%3E%3Ccircle cx='10' cy='110' r='1.2' fill='%2360a5fa' opacity='0.22'/%3E%3Ccircle cx='110' cy='110' r='1.5' fill='%2338bdf8' opacity='0.28'/%3E%3C!-- Circuit traces --%3E%3Cpath d='M18 32 H42 L54 44 V68' stroke='%2338bdf8' stroke-width='1.4' opacity='0.24'/%3E%3Ccircle cx='18' cy='32' r='2.5' fill='%2338bdf8' opacity='0.34'/%3E%3Ccircle cx='54' cy='68' r='2.5' fill='%23f59e0b' opacity='0.36'/%3E%3Cpath d='M196 28 H172 L158 42' stroke='%2334d399' stroke-width='1.4' opacity='0.24'/%3E%3Ccircle cx='196' cy='28' r='2.5' fill='%2334d399' opacity='0.34'/%3E%3Cpath d='M124 118 H152 L166 132 H194' stroke='%23a78bfa' stroke-width='1.4' opacity='0.24'/%3E%3Ccircle cx='124' cy='118' r='2.5' fill='%23a78bfa' opacity='0.34'/%3E%3Ccircle cx='194' cy='132' r='2.5' fill='%2338bdf8' opacity='0.34'/%3E%3C!-- Engineering Gear --%3E%3Cg transform='translate(54 102)' stroke='%23818cf8' stroke-width='1.5' opacity='0.28'%3E%3Ccircle cx='0' cy='0' r='13'/%3E%3Ccircle cx='0' cy='0' r='5'/%3E%3Cpath d='M0-18V-14 M0 14V18 M-18 0H-14 M14 0H18 M-13-13L-10-10 M10 10L13 13 M-13 13L-10 10 M10-10L13-13'/%3E%3C/g%3E%3C!-- Mini Robot Emblem --%3E%3Cg transform='translate(148 56)' opacity='0.30'%3E%3Cline x1='14' y1='0' x2='14' y2='6' stroke='%2394a3b8' stroke-width='1.6'/%3E%3Ccircle cx='14' cy='0' r='2.2' fill='%23f43f5e'/%3E%3Crect x='2' y='6' width='24' height='18' rx='5' stroke='%2338bdf8' stroke-width='1.6'/%3E%3Ccircle cx='9' cy='15' r='2' fill='%2338bdf8'/%3E%3Ccircle cx='19' cy='15' r='2' fill='%2338bdf8'/%3E%3C/g%3E%3C!-- Microchip --%3E%3Cg transform='translate(38 158)' stroke='%2334d399' stroke-width='1.4' opacity='0.26'%3E%3Crect x='6' y='6' width='20' height='20' rx='3'/%3E%3Crect x='11' y='11' width='10' height='10' rx='1.5' stroke='%23fbbf24'/%3E%3Cpath d='M11 2V6 M16 2V6 M21 2V6 M11 26V30 M16 26V30 M21 26V30 M2 11H6 M2 16H6 M2 21H6 M26 11H30 M26 16H30 M26 21H30'/%3E%3C/g%3E%3C!-- Orbit & Spark --%3E%3Cg transform='translate(166 172)' opacity='0.26'%3E%3Cellipse cx='0' cy='0' rx='18' ry='7' transform='rotate(-25)' stroke='%23fbbf24' stroke-width='1.3'/%3E%3Ccircle cx='0' cy='0' r='4.5' stroke='%2338bdf8' stroke-width='1.4'/%3E%3Ccircle cx='14' cy='-7' r='2' fill='%23fbbf24'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 12% 18%, rgba(30, 120, 152, 0.36) 0%, transparent 45%),
+    radial-gradient(circle at 88% 24%, rgba(124, 58, 237, 0.28) 0%, transparent 42%),
+    radial-gradient(circle at 82% 82%, rgba(16, 185, 129, 0.16) 0%, transparent 40%),
+    radial-gradient(circle at 16% 84%, rgba(245, 158, 11, 0.12) 0%, transparent 38%),
+    linear-gradient(155deg, #160d42 0%, #1c1458 48%, #12244d 100%);
+  background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+  background-size: 220px 220px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-position: top center, center, center, center, center, center;
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Playful little robots matching the blog's HTML2 widget animations */
+.bot {
+  position: fixed;
+  z-index: 40;
+  width: 42px;
+  height: 42px;
+  left: -60px;
+  pointer-events: none;
+}
+
+.bot svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: bot-bob 0.45s ease-in-out infinite alternate;
+}
+
+.bot1 {
+  bottom: 12px;
+  animation: bot-goright 42s linear infinite;
+  animation-delay: 2s;
+}
+
+.bot2 {
+  bottom: 68px;
+  animation: bot-goright 64s linear infinite;
+  animation-delay: 18s;
+}
+
+.bot3 {
+  top: 88px;
+  left: auto;
+  right: -60px;
+  animation: bot-goleft 52s linear infinite;
+  animation-delay: 10s;
+}
+
+@keyframes bot-bob {
+  to {
+    transform: translateY(-5px) rotate(4deg);
+  }
+}
+
+@keyframes bot-goright {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(calc(100vw + 120px));
+  }
+  100% {
+    transform: translateX(calc(100vw + 120px));
+  }
+}
+
+@keyframes bot-goleft {
+  0% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(calc(-100vw - 120px));
+  }
+  100% {
+    transform: translateX(calc(-100vw - 120px));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

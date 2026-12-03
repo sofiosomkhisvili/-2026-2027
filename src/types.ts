@@ -1,4 +1,4 @@
-export type MainSection = 'home' | 'meetings' | 'resources' | 'inventors';
+export type MainSection = 'home' | 'meetings' | 'resources' | 'projects';
 
 export interface RawBlogEntry {
   id: string;
@@ -30,6 +30,12 @@ export interface ParsedLink {
   isInternalBlog: boolean;
 }
 
+export interface ParsedImageItem {
+  src: string;
+  caption?: string;
+  href?: string;
+}
+
 export interface ParsedBlogEntry {
   id: string;
   kind: 'post' | 'page';
@@ -40,6 +46,7 @@ export interface ParsedBlogEntry {
   slug: string;
   paragraphs: InlineRun[][];
   images: string[];
+  imageItems: ParsedImageItem[];
   youtubeEmbeds: string[];
   bloggerVideoEmbeds: string[];
   makecodeIds: string[];

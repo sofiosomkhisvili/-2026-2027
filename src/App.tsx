@@ -1,23 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft } from 'lucide-react';
 import { BlogSnapshot, MainSection, ParsedBlogEntry } from './types';
 import { getInitialSnapshot, syncLiveWithBlogspot } from './utils/bloggerSync';
 import { parseBlogEntry } from './utils/blogParser';
 import { Navbar } from './components/Navbar';
 import { HomeView } from './components/HomeView';
 import { SectionExplorer } from './components/SectionExplorer';
+import { BlogEntryRenderer } from './components/BlogEntryRenderer';
 import { Footer } from './components/Footer';
-
-const INVENTOR_SLUGS = [
-  'p/blog-page_224.html',
-  'p/blog-page_63.html',
-  'p/blog-page_526.html',
-  'p/blog-page_05.html',
-  'p/blog-page.html',
-];
+import { LittleRobots } from './components/LittleRobots';
 
 const RESOURCE_SLUGS = [
   'p/blog-page_833.html',
-  'p/blog-page_23.html',
   'p/blog-page_31.html',
   'p/blog-page_430.html',
   'p/blog-page_27.html',
@@ -29,38 +23,123 @@ const RESOURCE_SLUGS = [
   'p/blog-page_187.html',
 ];
 
+const PROJECTS_SLUG = 'p/blog-page_23.html';
+
+interface AppRoute {
+  section: MainSection;
+  slug: string;
+}
+
+function parseHashRoute(hashStr: string): AppRoute {
+  const clean = hashStr.replace(/^#\/?/, '');
+  if (!clean) return { section: 'home', slug: '' };
+
+  const slashIdx = clean.indexOf('/');
+  const sec = slashIdx === -1 ? clean : clean.slice(0, slashIdx);
+  const rest = slashIdx === -1 ? '' : decodeURIComponent(clean.slice(slashIdx + 1));
+
+  if (sec === 'meetings' || sec === 'resources') {
+    return { section: sec, slug: rest };
+  }
+  if (sec === 'projects') {
+    return { section: 'projects', slug: '' };
+  }
+  return { section: 'home', slug: '' };
+}
+
+function buildHashRoute(route: AppRoute): string {
+  if (route.section === 'home') return '#home';
+  if (route.section === 'projects') return '#projects';
+  if (route.slug) {
+    return `#${route.section}/${encodeURIComponent(route.slug)}`;
+  }
+  return `#${route.section}`;
+}
+
 export default function App() {
   const [snapshot, setSnapshot] = useState<BlogSnapshot>(() => getInitialSnapshot());
-  const [activeSection, setActiveSection] = useState<MainSection>('home');
-  const [selectedMeetingId, setSelectedMeetingId] = useState<string>('');
-  const [selectedResourceId, setSelectedResourceId] = useState<string>('');
-  const [selectedInventorId, setSelectedInventorId] = useState<string>('');
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [route, setRoute] = useState<AppRoute>(() =>
+    parseHashRoute(window.location.hash)
+  );
+  const historyIdxRef = useRef<number>(0);
 
-  const handleSync = async (silent = false) => {
-    setIsSyncing(true);
-    if (!silent) setSyncMessage(null);
-    try {
-      const fresh = await syncLiveWithBlogspot(snapshot);
-      setSnapshot(fresh);
-      if (!silent) {
-        setSyncMessage('მასალები წარმატებით დასინქრონიზდა ბლოგიდან.');
-        window.setTimeout(() => setSyncMessage(null), 3500);
-      }
-    } catch {
-      if (!silent) {
-        setSyncMessage('ბლოგთან კავშირი ვერ მოხერხდა, ნაჩვენებია ბოლო შენახული ვერსია.');
-        window.setTimeout(() => setSyncMessage(null), 4000);
-      }
-    } finally {
-      setIsSyncing(false);
-    }
-  };
-
-  // Auto-sync silently with Blogger on initial load
+  // Initialize browser history state & listen for mobile/browser Back & Forward navigation
   useEffect(() => {
-    void handleSync(true);
+    const initialRoute = parseHashRoute(window.location.hash);
+    const existingIdx =
+      typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0;
+    historyIdxRef.current = existingIdx;
+
+    window.history.replaceState(
+      { ...initialRoute, idx: existingIdx },
+      '',
+      buildHashRoute(initialRoute)
+    );
+
+    const handlePopState = (event: PopStateEvent) => {
+      const state = event.state as (AppRoute & { idx?: number }) | null;
+      const nextRoute =
+        state && state.section
+          ? { section: state.section, slug: state.slug ?? '' }
+          : parseHashRoute(window.location.hash);
+
+      historyIdxRef.current = typeof state?.idx === 'number' ? state.idx : 0;
+      setRoute(nextRoute);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleHashChange = () => {
+      const nextRoute = parseHashRoute(window.location.hash);
+      setRoute(nextRoute);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('hashchange', handleHashChange);
+    };
+  }, []);
+
+  const navigateTo = useCallback((next: AppRoute) => {
+    setRoute((prev) => {
+      if (prev.section === next.section && prev.slug === next.slug) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return prev;
+      }
+      const nextIdx = historyIdxRef.current + 1;
+      historyIdxRef.current = nextIdx;
+      window.history.pushState(
+        { ...next, idx: nextIdx },
+        '',
+        buildHashRoute(next)
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return next;
+    });
+  }, []);
+
+  const handleBack = useCallback(() => {
+    if (historyIdxRef.current > 0) {
+      window.history.back();
+    } else {
+      navigateTo({ section: 'home', slug: '' });
+    }
+  }, [navigateTo]);
+
+  // Auto-sync silently with Blogger on initial load (no visitor-facing sync button)
+  useEffect(() => {
+    let active = true;
+    syncLiveWithBlogspot(snapshot)
+      .then((fresh) => {
+        if (active) setSnapshot(fresh);
+      })
+      .catch(() => {
+        // Keep initial snapshot if offline/unavailable
+      });
+    return () => {
+      active = false;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -77,30 +156,60 @@ export default function App() {
     );
   }, [parsedAll]);
 
+  const projectsEntry = useMemo(() => {
+    return parsedAll.find((e) => e.slug === PROJECTS_SLUG);
+  }, [parsedAll]);
+
   const meetingEntries = useMemo(() => {
-    const preferredOrder = [
-      'p/blog-page_548.html',
-      'p/makecode-arcade.html',
-      'p/blog-page_25.html',
-      'p/blog-page_21.html',
-      'p/blog-page_769.html',
-      'p/blog-page_294.html',
-      'p/blog-page_18.html',
-    ];
+    const extractMeetingNumber = (title: string): number => {
+      const ordinalMap: Record<string, number> = {
+        პირველი: 1,
+        მეორე: 2,
+        მესამე: 3,
+        მეოთხე: 4,
+        მეხუთე: 5,
+        მეექვსე: 6,
+        მეშვიდე: 7,
+        მერვე: 8,
+        მეცხრე: 9,
+        მეათე: 10,
+        მეთერთმეტე: 11,
+        მეთორმეტე: 12,
+        მეცამეტე: 13,
+        მეთოთხმეტე: 14,
+        მეთხუთმეტე: 15,
+      };
+      const ordMatch = title.match(
+        /(პირველი|მეორე|მესამე|მეოთხე|მეხუთე|მეექვსე|მეშვიდე|მერვე|მეცხრე|მეათე|მეთერთმეტე|მეთორმეტე|მეცამეტე|მეთოთხმეტე|მეთხუთმეტე)\s*შეხვედრა/
+      );
+      if (ordMatch && ordinalMap[ordMatch[1]]) {
+        return ordinalMap[ordMatch[1]];
+      }
+      const numMatch = title.match(
+        /(?:მე[-\s]*)?(\d+)\s*(?:-?ე)?\s*შეხვედრა|შეხვედრა\s*#?\s*(\d+)|#\s*(\d+)/
+      );
+      if (numMatch) {
+        return Number(numMatch[1] || numMatch[2] || numMatch[3]);
+      }
+      return 0;
+    };
 
     const isMeeting = (e: ParsedBlogEntry) =>
-      !INVENTOR_SLUGS.includes(e.slug) &&
       !RESOURCE_SLUGS.includes(e.slug) &&
+      e.slug !== PROJECTS_SLUG &&
       e.slug !== '2026/10/blog-post.html' &&
       e.slug !== '2026/11/blog-post_18.html' &&
       (e.title.includes('შეხვედრა') || e.slug === 'p/blog-page_548.html');
 
     return parsedAll.filter(isMeeting).sort((a, b) => {
-      const ia = preferredOrder.indexOf(a.slug);
-      const ib = preferredOrder.indexOf(b.slug);
-      if (ia !== -1 && ib !== -1) return ia - ib;
-      if (ia !== -1) return -1;
-      if (ib !== -1) return 1;
+      // Keep the overview link-list page first in the Meetings tab
+      if (a.slug === 'p/blog-page_548.html') return -1;
+      if (b.slug === 'p/blog-page_548.html') return 1;
+
+      const na = extractMeetingNumber(a.title);
+      const nb = extractMeetingNumber(b.title);
+      if (na !== nb) return nb - na;
+
       return b.published.localeCompare(a.published);
     });
   }, [parsedAll]);
@@ -110,30 +219,42 @@ export default function App() {
       parsedAll.find((e) => e.slug === slug)
     ).filter((e): e is ParsedBlogEntry => Boolean(e));
 
-    // Include any newly added non-meeting, non-inventor pages synced from Blogger
+    // Include any newly added non-meeting, non-projects pages synced from Blogger
     const extra = parsedAll.filter(
       (e) =>
         e.kind === 'page' &&
         !RESOURCE_SLUGS.includes(e.slug) &&
-        !INVENTOR_SLUGS.includes(e.slug) &&
+        e.slug !== PROJECTS_SLUG &&
         !meetingEntries.some((m) => m.id === e.id)
     );
 
     return [...matched, ...extra];
   }, [parsedAll, meetingEntries]);
 
-  const inventorEntries = useMemo(() => {
-    return INVENTOR_SLUGS.map((slug) =>
-      parsedAll.find((e) => e.slug === slug)
-    ).filter((e): e is ParsedBlogEntry => Boolean(e));
-  }, [parsedAll]);
+  const selectedMeetingId = useMemo(() => {
+    if (route.section === 'meetings' && route.slug) {
+      const found = meetingEntries.find((e) => e.slug === route.slug);
+      if (found) return found.id;
+    }
+    return meetingEntries[0]?.id ?? '';
+  }, [route, meetingEntries]);
+
+  const selectedResourceId = useMemo(() => {
+    if (route.section === 'resources' && route.slug) {
+      const found = resourceEntries.find((e) => e.slug === route.slug);
+      if (found) return found.id;
+    }
+    return resourceEntries[0]?.id ?? '';
+  }, [route, resourceEntries]);
 
   const handleOpenEntry = (section: MainSection, entryId: string) => {
-    setActiveSection(section);
-    if (section === 'meetings') setSelectedMeetingId(entryId);
-    if (section === 'resources') setSelectedResourceId(entryId);
-    if (section === 'inventors') setSelectedInventorId(entryId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const list = section === 'meetings' ? meetingEntries : resourceEntries;
+    const found = list.find((e) => e.id === entryId);
+    navigateTo({ section, slug: found?.slug ?? '' });
+  };
+
+  const handleSelectSection = (section: MainSection) => {
+    navigateTo({ section, slug: '' });
   };
 
   const handleNavigateInternalUrl = (url: string) => {
@@ -145,102 +266,107 @@ export default function App() {
       }
     })();
 
+    if (cleanSlug === PROJECTS_SLUG) {
+      navigateTo({ section: 'projects', slug: '' });
+      return;
+    }
+
     const matchMeeting = meetingEntries.find((e) => e.slug === cleanSlug);
     if (matchMeeting) {
-      handleOpenEntry('meetings', matchMeeting.id);
+      navigateTo({ section: 'meetings', slug: matchMeeting.slug });
       return;
     }
 
     const matchResource = resourceEntries.find((e) => e.slug === cleanSlug);
     if (matchResource) {
-      handleOpenEntry('resources', matchResource.id);
-      return;
-    }
-
-    const matchInventor = inventorEntries.find((e) => e.slug === cleanSlug);
-    if (matchInventor) {
-      handleOpenEntry('inventors', matchInventor.id);
+      navigateTo({ section: 'resources', slug: matchResource.slug });
       return;
     }
 
     if (cleanSlug === '2026/10/blog-post.html' || cleanSlug === '') {
-      setActiveSection('home');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      navigateTo({ section: 'home', slug: '' });
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
-      <Navbar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        onSync={() => void handleSync(false)}
-        isSyncing={isSyncing}
-      />
+    <div className="min-h-screen py-2 px-2 sm:py-6 sm:px-6 lg:py-8 lg:px-8">
+      <div className="max-w-6xl mx-auto min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-3rem)] flex flex-col bg-[#f0f8ff] text-[#222222] rounded-xl sm:rounded-2xl overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.35)] border border-[#ffffff]/15">
+        <Navbar
+          activeSection={route.section}
+          onSelectSection={handleSelectSection}
+        />
 
-      {syncMessage && (
-        <div
-          role="status"
-          className="bg-[#EFF6FF] border-b border-[#BFDBFE] px-4 py-2.5 text-center text-xs font-medium text-[#1E40AF]"
-        >
-          {syncMessage}
-        </div>
-      )}
+        <main className="flex-1">
+          {route.section === 'home' && (
+            <HomeView
+              homePost={homePost}
+              meetingEntries={meetingEntries}
+              resourceEntries={resourceEntries}
+              projectsEntry={projectsEntry}
+              onSelectSection={handleSelectSection}
+              onOpenEntry={handleOpenEntry}
+              onNavigateInternalUrl={handleNavigateInternalUrl}
+            />
+          )}
 
-      <main className="flex-1">
-        {activeSection === 'home' && (
-          <HomeView
-            homePost={homePost}
-            meetingEntries={meetingEntries}
-            resourceEntries={resourceEntries}
-            inventorEntries={inventorEntries}
-            onSelectSection={setActiveSection}
-            onOpenEntry={handleOpenEntry}
-          />
-        )}
+          {route.section === 'meetings' && (
+            <SectionExplorer
+              title="ჩვენი შეხვედრები 🤖"
+              entries={meetingEntries}
+              selectedId={selectedMeetingId}
+              onSelectId={(id) => handleOpenEntry('meetings', id)}
+              onNavigateInternalUrl={handleNavigateInternalUrl}
+              onBack={handleBack}
+            />
+          )}
 
-        {activeSection === 'meetings' && (
-          <SectionExplorer
-            title="ჩვენი შეხვედრები"
-            entries={meetingEntries}
-            selectedId={selectedMeetingId || (meetingEntries[0]?.id ?? '')}
-            onSelectId={setSelectedMeetingId}
-            onNavigateInternalUrl={handleNavigateInternalUrl}
-          />
-        )}
+          {route.section === 'resources' && (
+            <SectionExplorer
+              title="რესურსები 🎥"
+              entries={resourceEntries}
+              selectedId={selectedResourceId}
+              onSelectId={(id) => handleOpenEntry('resources', id)}
+              onNavigateInternalUrl={handleNavigateInternalUrl}
+              onBack={handleBack}
+            />
+          )}
 
-        {activeSection === 'resources' && (
-          <SectionExplorer
-            title="რესურსები"
-            entries={resourceEntries}
-            selectedId={selectedResourceId || (resourceEntries[0]?.id ?? '')}
-            onSelectId={setSelectedResourceId}
-            onNavigateInternalUrl={handleNavigateInternalUrl}
-          />
-        )}
+          {route.section === 'projects' && (
+            <section className="p-4 sm:p-7">
+              <div className="mb-5 pb-3 border-b border-[#d6e4f0] flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg bg-[#FFFFFF] border border-[#dce8f5] text-xs sm:text-sm font-semibold text-[#2b167a] hover:bg-[#d6eaf8] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>უკან</span>
+                </button>
 
-        {activeSection === 'inventors' && (
-          <SectionExplorer
-            title="გამომგონებლები"
-            entries={inventorEntries}
-            selectedId={selectedInventorId || (inventorEntries[0]?.id ?? '')}
-            onSelectId={setSelectedInventorId}
-            onNavigateInternalUrl={handleNavigateInternalUrl}
-            extraExternalLink={{
-              label: 'ალექსანდრე ქართველი',
-              href: 'http://www.nplg.gov.ge/emigrants/ka/00000030/',
-            }}
-          />
-        )}
-      </main>
+                <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#1e7898]">
+                  მოსწავლეთა პროექტები 💻
+                </h1>
+              </div>
 
-      <Footer
-        syncedAt={snapshot.syncedAt}
-        onSelectSection={(sec) => {
-          setActiveSection(sec);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
+              {projectsEntry ? (
+                <BlogEntryRenderer
+                  key={projectsEntry.id}
+                  entry={projectsEntry}
+                  onNavigateInternalUrl={handleNavigateInternalUrl}
+                />
+              ) : (
+                <div className="p-8 bg-[#FFFFFF] border border-[#dce8f5] rounded-xl text-sm text-[#595959]">
+                  პროექტები ვერ მოიძებნა.
+                </div>
+              )}
+            </section>
+          )}
+        </main>
+
+        <Footer onSelectSection={handleSelectSection} />
+      </div>
+
+      <LittleRobots />
     </div>
   );
 }
