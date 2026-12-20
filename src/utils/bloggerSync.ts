@@ -72,11 +72,53 @@ export async function syncLiveWithBlogspot(
   const posts = normalizeEntries(postsFeed, 'post');
   const pages = normalizeEntries(pagesFeed, 'page');
 
+  const resolvedPosts = posts.length > 0 ? posts : currentSnapshot.posts;
+  const resolvedPages = pages.length > 0 ? pages : currentSnapshot.pages;
+
+  let mergedBloggerVideos = { ...currentSnapshot.bloggerVideos };
+
+  try {
+    const videoSlugs = [...resolvedPosts, ...resolvedPages]
+      .filter(
+        (entry) =>
+          entry.url &&
+          (entry.rawHtml.includes('BLOG_video_class') ||
+            entry.rawHtml.includes('video.g'))
+      )
+      .map((entry) => {
+        try {
+          return new URL(entry.url).pathname.replace(/^\/+/, '');
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+
+    if (videoSlugs.length > 0) {
+      const resp = await fetch(
+        `/api/blogger-videos?slugs=${encodeURIComponent(videoSlugs.join(','))}`
+      );
+      if (resp.ok) {
+        const data = (await resp.json()) as {
+          bloggerVideos?: Record<string, string[]>;
+        };
+        if (data.bloggerVideos) {
+          mergedBloggerVideos = {
+            ...mergedBloggerVideos,
+            ...data.bloggerVideos,
+          };
+        }
+      }
+    }
+  } catch {
+    // Keep existing bloggerVideos map if server route is unreachable
+  }
+
   return {
     syncedAt: new Date().toISOString(),
     blogTitle: postsFeed.feed?.title?.$t || currentSnapshot.blogTitle,
-    posts: posts.length > 0 ? posts : currentSnapshot.posts,
-    pages: pages.length > 0 ? pages : currentSnapshot.pages,
-    bloggerVideos: currentSnapshot.bloggerVideos,
+    posts: resolvedPosts,
+    pages: resolvedPages,
+    bloggerVideos: mergedBloggerVideos,
   };
 }

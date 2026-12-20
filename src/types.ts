@@ -36,6 +36,13 @@ export interface ParsedImageItem {
   href?: string;
 }
 
+export type ParsedFlowBlock =
+  | { type: 'paragraph'; runs: InlineRun[]; listKind?: 'ul' | 'ol' }
+  | { type: 'image'; index: number }
+  | { type: 'youtube'; src: string }
+  | { type: 'bloggerVideo'; src: string }
+  | { type: 'makecode'; id: string };
+
 export interface ParsedBlogEntry {
   id: string;
   kind: 'post' | 'page';
@@ -45,11 +52,13 @@ export interface ParsedBlogEntry {
   url: string;
   slug: string;
   paragraphs: InlineRun[][];
+  paragraphListKinds?: Array<'ul' | 'ol' | null>;
   images: string[];
   imageItems: ParsedImageItem[];
   youtubeEmbeds: string[];
   bloggerVideoEmbeds: string[];
   makecodeIds: string[];
   links: ParsedLink[];
+  flowBlocks?: ParsedFlowBlock[];
   standaloneHtml?: string;
 }

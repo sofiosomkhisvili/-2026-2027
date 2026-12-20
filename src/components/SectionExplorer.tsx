@@ -1,8 +1,9 @@
 import { ArrowLeft, ExternalLink } from 'lucide-react';
-import { ParsedBlogEntry } from '../types';
+import { MainSection, ParsedBlogEntry } from '../types';
 import { BlogEntryRenderer } from './BlogEntryRenderer';
 
 interface SectionExplorerProps {
+  section: MainSection;
   title: string;
   entries: ParsedBlogEntry[];
   selectedId: string;
@@ -13,6 +14,7 @@ interface SectionExplorerProps {
 }
 
 export function SectionExplorer({
+  section,
   title,
   entries,
   selectedId,
@@ -86,6 +88,7 @@ export function SectionExplorer({
             <BlogEntryRenderer
               key={activeEntry.id}
               entry={activeEntry}
+              shareSection={section}
               onNavigateInternalUrl={onNavigateInternalUrl}
             />
           ) : (

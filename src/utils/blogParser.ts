@@ -1,4 +1,11 @@
-import { InlineRun, ParsedBlogEntry, ParsedImageItem, ParsedLink, RawBlogEntry } from '../types';
+import {
+  InlineRun,
+  ParsedBlogEntry,
+  ParsedFlowBlock,
+  ParsedImageItem,
+  ParsedLink,
+  RawBlogEntry,
+} from '../types';
 
 function upgradeBloggerImageUrl(url: string): string {
   // Replace small Blogger thumbnails (e.g. /s320/, /w200-h127/, /w151-h200/) with /s1400/
@@ -51,7 +58,7 @@ function extractInlineRuns(node: Node): InlineRun[] {
     }
 
     const nextBold = bold || tag === 'b' || tag === 'strong';
-    const nextHref = tag === 'a' ? el.getAttribute('href') ?? href : href;
+    const nextHref = tag === 'a' ? (el.getAttribute('href')?.trim() ?? href) : href;
 
     // Skip image-wrapper anchors that have no text
     if (tag === 'a' && !el.textContent?.trim()) {
@@ -191,11 +198,21 @@ export function parseBlogEntry(
     });
   });
 
-  // 4. Paragraphs (verbatim blocks, excluding image captions already attached to imageItems)
-  const paragraphs: InlineRun[][] = [];
+  // 4. Paragraphs & exact document-order flowBlocks
+  const bloggerVideoEmbeds = bloggerVideosMap[fileName] ?? [];
+  const paragraphs: Array<{ runs: InlineRun[]; listKind?: 'ul' | 'ol' }> = [];
+  const flowBlocks: ParsedFlowBlock[] = [];
+  let bvCursor = 0;
+  let lastParagraphText = '';
+  const seenFlowImages = new Set<number>();
+  const seenFlowYt = new Set<string>();
+  const seenFlowMc = new Set<string>();
+
   const blockTags = new Set([
     'p',
     'div',
+    'ul',
+    'ol',
     'li',
     'blockquote',
     'h1',
@@ -210,7 +227,10 @@ export function parseBlogEntry(
     if (el.classList.contains('tr-caption-container') && el.querySelector('img')) {
       return true;
     }
-    if (el.classList.contains('tr-caption') && el.closest('table.tr-caption-container')?.querySelector('img')) {
+    if (
+      el.classList.contains('tr-caption') &&
+      el.closest('table.tr-caption-container')?.querySelector('img')
+    ) {
       return true;
     }
     if (el.tagName.toLowerCase() === 'figcaption' && el.closest('figure')?.querySelector('img')) {
@@ -219,8 +239,75 @@ export function parseBlogEntry(
     return false;
   };
 
-  const collectBlocks = (parent: Element) => {
-    if (shouldSkipElement(parent)) return;
+  const emitEmbeddedMedia = (container: Element) => {
+    container.querySelectorAll('iframe, object, img').forEach((node) => {
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'img') {
+        const src = node.getAttribute('src') ?? '';
+        const anchorHref = node.closest('a')?.getAttribute('href') ?? '';
+        const isBloggerImgLink = anchorHref.includes('blogger.googleusercontent.com');
+        const bestUrl = isBloggerImgLink ? anchorHref : src;
+        if (!bestUrl) return;
+        const upgraded = upgradeBloggerImageUrl(bestUrl);
+        const idx = imageItems.findIndex((item) => item.src === upgraded);
+        if (idx !== -1 && !seenFlowImages.has(idx)) {
+          seenFlowImages.add(idx);
+          flowBlocks.push({ type: 'image', index: idx });
+        }
+      } else if (tag === 'iframe') {
+        const src = node.getAttribute('src') ?? '';
+        if (src.includes('youtube.com/embed/') && !seenFlowYt.has(src)) {
+          seenFlowYt.add(src);
+          flowBlocks.push({ type: 'youtube', src });
+        } else if (src.includes('arcade.makecode.com')) {
+          const m = src.match(/(?:id=|#pub:)([_a-zA-Z0-9-]+)/);
+          if (m && !seenFlowMc.has(m[1])) {
+            seenFlowMc.add(m[1]);
+            flowBlocks.push({ type: 'makecode', id: m[1] });
+          }
+        }
+      } else if (tag === 'object' && node.classList.contains('BLOG_video_class')) {
+        const videoSrc = bloggerVideoEmbeds[bvCursor];
+        bvCursor += 1;
+        if (videoSrc) {
+          flowBlocks.push({ type: 'bloggerVideo', src: videoSrc });
+        }
+      }
+    });
+  };
+
+  const pushParagraph = (runs: InlineRun[], listKind?: 'ul' | 'ol') => {
+    const joined = runs.map((r) => r.text).join('').trim();
+    if (!joined || /^-+$/.test(joined)) return;
+    paragraphs.push({ runs, listKind });
+
+    if (
+      makecodeSet.size > 0 &&
+      (/^(\d+\s*[.,:)\-]*)$/.test(joined) || joined.toLowerCase() === 'x')
+    ) {
+      return;
+    }
+    if (joined !== lastParagraphText) {
+      lastParagraphText = joined;
+      flowBlocks.push({ type: 'paragraph', runs, listKind });
+    }
+  };
+
+  const collectBlocks = (parent: Element, activeListKind?: 'ul' | 'ol') => {
+    if (shouldSkipElement(parent)) {
+      emitEmbeddedMedia(parent);
+      return;
+    }
+
+    const parentTag = parent.tagName.toLowerCase();
+    const listKindForChildren =
+      parentTag === 'ul'
+        ? 'ul'
+        : parentTag === 'ol'
+          ? 'ol'
+          : parentTag === 'li'
+            ? activeListKind
+            : undefined;
 
     const children = Array.from(parent.children);
     const hasBlockChildren = children.some((c) =>
@@ -228,11 +315,8 @@ export function parseBlogEntry(
     );
 
     if (!hasBlockChildren) {
-      const runs = extractInlineRuns(parent);
-      const joined = runs.map((r) => r.text).join('').trim();
-      if (joined && !/^-+$/.test(joined)) {
-        paragraphs.push(runs);
-      }
+      emitEmbeddedMedia(parent);
+      pushParagraph(extractInlineRuns(parent), activeListKind);
       return;
     }
 
@@ -242,11 +326,8 @@ export function parseBlogEntry(
       if (inlineBuffer.length === 0) return;
       const temp = doc.createElement('div');
       inlineBuffer.forEach((n) => temp.appendChild(n.cloneNode(true)));
-      const runs = extractInlineRuns(temp);
-      const joined = runs.map((r) => r.text).join('').trim();
-      if (joined && !/^-+$/.test(joined)) {
-        paragraphs.push(runs);
-      }
+      emitEmbeddedMedia(temp);
+      pushParagraph(extractInlineRuns(temp), activeListKind);
       inlineBuffer = [];
     };
 
@@ -255,11 +336,12 @@ export function parseBlogEntry(
         const el = node as Element;
         if (shouldSkipElement(el)) {
           flushBuffer();
+          emitEmbeddedMedia(el);
           return;
         }
         if (blockTags.has(el.tagName.toLowerCase())) {
           flushBuffer();
-          collectBlocks(el);
+          collectBlocks(el, listKindForChildren);
           return;
         }
       }
@@ -270,11 +352,18 @@ export function parseBlogEntry(
 
   collectBlocks(root);
 
+  // Ensure any remaining blogger videos not matched by <object> tags still appear
+  while (bvCursor < bloggerVideoEmbeds.length) {
+    flowBlocks.push({ type: 'bloggerVideo', src: bloggerVideoEmbeds[bvCursor] });
+    bvCursor += 1;
+  }
+
   // Deduplicate identical consecutive paragraphs and strip orphan embed labels
   // (e.g. "1.", "2,", "x" that originally sat right above extracted MakeCode iframes)
   const uniqueParagraphs: InlineRun[][] = [];
+  const uniqueListKinds: Array<'ul' | 'ol' | null> = [];
   for (const p of paragraphs) {
-    const txt = p.map((r) => r.text).join('').trim();
+    const txt = p.runs.map((r) => r.text).join('').trim();
     if (!txt) continue;
     if (
       makecodeSet.size > 0 &&
@@ -287,7 +376,8 @@ export function parseBlogEntry(
       .join('')
       .trim();
     if (txt !== prevTxt) {
-      uniqueParagraphs.push(p);
+      uniqueParagraphs.push(p.runs);
+      uniqueListKinds.push(p.listKind ?? null);
     }
   }
 
@@ -300,11 +390,13 @@ export function parseBlogEntry(
     url: entry.url,
     slug,
     paragraphs: uniqueParagraphs,
+    paragraphListKinds: uniqueListKinds,
     images: Array.from(imageSet),
     imageItems,
     youtubeEmbeds: Array.from(youtubeSet),
-    bloggerVideoEmbeds: bloggerVideosMap[fileName] ?? [],
+    bloggerVideoEmbeds,
     makecodeIds: Array.from(makecodeSet),
     links,
+    flowBlocks,
   };
 }

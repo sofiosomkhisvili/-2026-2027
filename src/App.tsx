@@ -9,6 +9,7 @@ import { SectionExplorer } from './components/SectionExplorer';
 import { BlogEntryRenderer } from './components/BlogEntryRenderer';
 import { Footer } from './components/Footer';
 import { LittleRobots } from './components/LittleRobots';
+import { FeedbackWidget } from './components/FeedbackWidget';
 
 const RESOURCE_SLUGS = [
   'p/blog-page_833.html',
@@ -47,25 +48,45 @@ function parseHashRoute(hashStr: string): AppRoute {
   return { section: 'home', slug: '' };
 }
 
-function buildHashRoute(route: AppRoute): string {
-  if (route.section === 'home') return '#home';
-  if (route.section === 'projects') return '#projects';
-  if (route.slug) {
-    return `#${route.section}/${encodeURIComponent(route.slug)}`;
+function parseRouteFromLocation(): AppRoute {
+  const params = new URLSearchParams(window.location.search);
+  const qSection = params.get('section');
+  const qSlug = params.get('slug') ?? '';
+
+  if (qSection === 'meetings' || qSection === 'resources') {
+    return { section: qSection, slug: qSlug };
   }
-  return `#${route.section}`;
+  if (qSection === 'projects') {
+    return { section: 'projects', slug: '' };
+  }
+  if (qSection === 'home') {
+    return { section: 'home', slug: '' };
+  }
+  if (qSlug) {
+    return { section: 'meetings', slug: qSlug };
+  }
+
+  return parseHashRoute(window.location.hash);
+}
+
+function buildRouteUrl(route: AppRoute): string {
+  if (route.section === 'home') return '/';
+  const params = new URLSearchParams();
+  params.set('section', route.section);
+  if (route.slug && (route.section === 'meetings' || route.section === 'resources')) {
+    params.set('slug', route.slug);
+  }
+  return `/?${params.toString()}`;
 }
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<BlogSnapshot>(() => getInitialSnapshot());
-  const [route, setRoute] = useState<AppRoute>(() =>
-    parseHashRoute(window.location.hash)
-  );
+  const [route, setRoute] = useState<AppRoute>(() => parseRouteFromLocation());
   const historyIdxRef = useRef<number>(0);
 
   // Initialize browser history state & listen for mobile/browser Back & Forward navigation
   useEffect(() => {
-    const initialRoute = parseHashRoute(window.location.hash);
+    const initialRoute = parseRouteFromLocation();
     const existingIdx =
       typeof window.history.state?.idx === 'number' ? window.history.state.idx : 0;
     historyIdxRef.current = existingIdx;
@@ -73,7 +94,7 @@ export default function App() {
     window.history.replaceState(
       { ...initialRoute, idx: existingIdx },
       '',
-      buildHashRoute(initialRoute)
+      buildRouteUrl(initialRoute)
     );
 
     const handlePopState = (event: PopStateEvent) => {
@@ -81,7 +102,7 @@ export default function App() {
       const nextRoute =
         state && state.section
           ? { section: state.section, slug: state.slug ?? '' }
-          : parseHashRoute(window.location.hash);
+          : parseRouteFromLocation();
 
       historyIdxRef.current = typeof state?.idx === 'number' ? state.idx : 0;
       setRoute(nextRoute);
@@ -89,6 +110,7 @@ export default function App() {
     };
 
     const handleHashChange = () => {
+      if (!window.location.hash) return;
       const nextRoute = parseHashRoute(window.location.hash);
       setRoute(nextRoute);
     };
@@ -112,7 +134,7 @@ export default function App() {
       window.history.pushState(
         { ...next, idx: nextIdx },
         '',
-        buildHashRoute(next)
+        buildRouteUrl(next)
       );
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return next;
@@ -311,6 +333,7 @@ export default function App() {
 
           {route.section === 'meetings' && (
             <SectionExplorer
+              section="meetings"
               title="ჩვენი შეხვედრები 🤖"
               entries={meetingEntries}
               selectedId={selectedMeetingId}
@@ -322,6 +345,7 @@ export default function App() {
 
           {route.section === 'resources' && (
             <SectionExplorer
+              section="resources"
               title="რესურსები 🎥"
               entries={resourceEntries}
               selectedId={selectedResourceId}
@@ -352,6 +376,7 @@ export default function App() {
                 <BlogEntryRenderer
                   key={projectsEntry.id}
                   entry={projectsEntry}
+                  shareSection="projects"
                   onNavigateInternalUrl={handleNavigateInternalUrl}
                 />
               ) : (
@@ -367,6 +392,7 @@ export default function App() {
       </div>
 
       <LittleRobots />
+      <FeedbackWidget />
     </div>
   );
 }
