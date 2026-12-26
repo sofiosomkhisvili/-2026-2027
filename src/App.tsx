@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { BlogSnapshot, MainSection, ParsedBlogEntry } from './types';
-import { getInitialSnapshot, syncLiveWithBlogspot } from './utils/bloggerSync';
+import { BlogSnapshot, MainSection, NavTab, ParsedBlogEntry } from './types';
+import {
+  getInitialSnapshot,
+  haveSnapshotsChanged,
+  syncLiveWithBlogspot,
+} from './utils/bloggerSync';
 import { parseBlogEntry } from './utils/blogParser';
 import { Navbar } from './components/Navbar';
 import { HomeView } from './components/HomeView';
@@ -25,6 +29,10 @@ const RESOURCE_SLUGS = [
 ];
 
 const PROJECTS_SLUG = 'p/blog-page_23.html';
+const HOME_EXCLUDED_SLUGS = new Set([
+  '2026/10/blog-post.html',
+  '2026/11/blog-post_18.html',
+]);
 
 interface AppRoute {
   section: MainSection;
@@ -39,7 +47,7 @@ function parseHashRoute(hashStr: string): AppRoute {
   const sec = slashIdx === -1 ? clean : clean.slice(0, slashIdx);
   const rest = slashIdx === -1 ? '' : decodeURIComponent(clean.slice(slashIdx + 1));
 
-  if (sec === 'meetings' || sec === 'resources') {
+  if (sec === 'meetings' || sec === 'resources' || sec === 'page') {
     return { section: sec, slug: rest };
   }
   if (sec === 'projects') {
@@ -53,7 +61,7 @@ function parseRouteFromLocation(): AppRoute {
   const qSection = params.get('section');
   const qSlug = params.get('slug') ?? '';
 
-  if (qSection === 'meetings' || qSection === 'resources') {
+  if (qSection === 'meetings' || qSection === 'resources' || qSection === 'page') {
     return { section: qSection, slug: qSlug };
   }
   if (qSection === 'projects') {
@@ -73,7 +81,10 @@ function buildRouteUrl(route: AppRoute): string {
   if (route.section === 'home') return '/';
   const params = new URLSearchParams();
   params.set('section', route.section);
-  if (route.slug && (route.section === 'meetings' || route.section === 'resources')) {
+  if (
+    route.slug &&
+    (route.section === 'meetings' || route.section === 'resources' || route.section === 'page')
+  ) {
     params.set('slug', route.slug);
   }
   return `/?${params.toString()}`;
@@ -83,6 +94,12 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<BlogSnapshot>(() => getInitialSnapshot());
   const [route, setRoute] = useState<AppRoute>(() => parseRouteFromLocation());
   const historyIdxRef = useRef<number>(0);
+  const snapshotRef = useRef<BlogSnapshot>(snapshot);
+  const lastSyncAttemptRef = useRef<number>(0);
+
+  useEffect(() => {
+    snapshotRef.current = snapshot;
+  }, [snapshot]);
 
   // Initialize browser history state & listen for mobile/browser Back & Forward navigation
   useEffect(() => {
@@ -149,20 +166,65 @@ export default function App() {
     }
   }, [navigateTo]);
 
-  // Auto-sync silently with Blogger on initial load (no visitor-facing sync button)
+  // Auto-sync silently with Blogger via server proxy, with retries, tab-return & periodic refresh
   useEffect(() => {
     let active = true;
-    syncLiveWithBlogspot(snapshot)
-      .then((fresh) => {
-        if (active) setSnapshot(fresh);
-      })
-      .catch(() => {
-        // Keep initial snapshot if offline/unavailable
-      });
+    let retryTimer: number | undefined;
+    let retryCount = 0;
+    const RETRY_DELAYS_MS = [4000, 12000];
+    const MIN_REFRESH_GAP_MS = 60 * 1000;
+    const PERIODIC_REFRESH_MS = 5 * 60 * 1000;
+
+    const runSync = (options?: { force?: boolean; fresh?: boolean }) => {
+      const now = Date.now();
+      if (!options?.force && now - lastSyncAttemptRef.current < MIN_REFRESH_GAP_MS) {
+        return;
+      }
+      lastSyncAttemptRef.current = now;
+
+      syncLiveWithBlogspot(snapshotRef.current, { fresh: options?.fresh })
+        .then((fresh) => {
+          retryCount = 0;
+          if (!active) return;
+          setSnapshot((prev) => (haveSnapshotsChanged(prev, fresh) ? fresh : prev));
+        })
+        .catch(() => {
+          if (!active || retryCount >= RETRY_DELAYS_MS.length) return;
+          const delay = RETRY_DELAYS_MS[retryCount];
+          retryCount += 1;
+          retryTimer = window.setTimeout(() => runSync({ force: true }), delay);
+        });
+    };
+
+    runSync({ force: true });
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        runSync();
+      }
+    }, PERIODIC_REFRESH_MS);
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        runSync();
+      }
+    };
+
+    const handleOnline = () => {
+      retryCount = 0;
+      runSync({ force: true, fresh: true });
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('online', handleOnline);
+
     return () => {
       active = false;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('online', handleOnline);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const parsedAll = useMemo<ParsedBlogEntry[]>(() => {
@@ -200,15 +262,20 @@ export default function App() {
         მეცამეტე: 13,
         მეთოთხმეტე: 14,
         მეთხუთმეტე: 15,
+        მეთექვსმეტე: 16,
+        მეჩვიდმეტე: 17,
+        მეთვრამეტე: 18,
+        მეცხრამეტე: 19,
+        მეოცე: 20,
       };
       const ordMatch = title.match(
-        /(პირველი|მეორე|მესამე|მეოთხე|მეხუთე|მეექვსე|მეშვიდე|მერვე|მეცხრე|მეათე|მეთერთმეტე|მეთორმეტე|მეცამეტე|მეთოთხმეტე|მეთხუთმეტე)\s*შეხვედრა/
+        /(პირველი|მეორე|მესამე|მეოთხე|მეხუთე|მეექვსე|მეშვიდე|მერვე|მეცხრე|მეათე|მეთერთმეტე|მეთორმეტე|მეცამეტე|მეთოთხმეტე|მეთხუთმეტე|მეთექვსმეტე|მეჩვიდმეტე|მეთვრამეტე|მეცხრამეტე|მეოცე)\s*შეხვედრ(?:ა|ის)/
       );
       if (ordMatch && ordinalMap[ordMatch[1]]) {
         return ordinalMap[ordMatch[1]];
       }
       const numMatch = title.match(
-        /(?:მე[-\s]*)?(\d+)\s*(?:-?ე)?\s*შეხვედრა|შეხვედრა\s*#?\s*(\d+)|#\s*(\d+)/
+        /(?:მე[-\s]*)?(\d+)\s*(?:-?ე)?\s*შეხვედრ(?:ა|ის)|შეხვედრა\s*#?\s*(\d+)|#\s*(\d+)/
       );
       if (numMatch) {
         return Number(numMatch[1] || numMatch[2] || numMatch[3]);
@@ -216,11 +283,15 @@ export default function App() {
       return 0;
     };
 
+    const getPublishedMs = (e: ParsedBlogEntry): number => {
+      const ms = Date.parse(e.published);
+      return Number.isFinite(ms) ? ms : 0;
+    };
+
     const isMeeting = (e: ParsedBlogEntry) =>
       !RESOURCE_SLUGS.includes(e.slug) &&
       e.slug !== PROJECTS_SLUG &&
-      e.slug !== '2026/10/blog-post.html' &&
-      e.slug !== '2026/11/blog-post_18.html' &&
+      !HOME_EXCLUDED_SLUGS.has(e.slug) &&
       (e.title.includes('შეხვედრა') || e.slug === 'p/blog-page_548.html');
 
     return parsedAll.filter(isMeeting).sort((a, b) => {
@@ -232,7 +303,7 @@ export default function App() {
       const nb = extractMeetingNumber(b.title);
       if (na !== nb) return nb - na;
 
-      return b.published.localeCompare(a.published);
+      return getPublishedMs(b) - getPublishedMs(a);
     });
   }, [parsedAll]);
 
@@ -275,8 +346,33 @@ export default function App() {
     navigateTo({ section, slug: found?.slug ?? '' });
   };
 
+  const selectedTabPage = useMemo(() => {
+    if (route.section !== 'page' || !route.slug) return undefined;
+    return parsedAll.find((e) => e.slug === route.slug);
+  }, [route, parsedAll]);
+
   const handleSelectSection = (section: MainSection) => {
     navigateTo({ section, slug: '' });
+  };
+
+  const handleSelectTab = (tab: NavTab) => {
+    if (tab.slug === '2026/10/blog-post.html' || tab.slug === '') {
+      navigateTo({ section: 'home', slug: '' });
+      return;
+    }
+    if (tab.slug === 'p/blog-page_548.html') {
+      navigateTo({ section: 'meetings', slug: '' });
+      return;
+    }
+    if (tab.slug === 'p/blog-page_833.html') {
+      navigateTo({ section: 'resources', slug: '' });
+      return;
+    }
+    if (tab.slug === PROJECTS_SLUG) {
+      navigateTo({ section: 'projects', slug: '' });
+      return;
+    }
+    navigateTo({ section: 'page', slug: tab.slug });
   };
 
   const handleNavigateInternalUrl = (url: string) => {
@@ -307,6 +403,12 @@ export default function App() {
 
     if (cleanSlug === '2026/10/blog-post.html' || cleanSlug === '') {
       navigateTo({ section: 'home', slug: '' });
+      return;
+    }
+
+    const matchAny = parsedAll.find((e) => e.slug === cleanSlug);
+    if (matchAny) {
+      navigateTo({ section: 'page', slug: matchAny.slug });
     }
   };
 
@@ -315,7 +417,10 @@ export default function App() {
       <div className="max-w-6xl mx-auto min-h-[calc(100vh-1rem)] sm:min-h-[calc(100vh-3rem)] flex flex-col bg-[#f0f8ff] text-[#222222] rounded-xl sm:rounded-2xl overflow-hidden shadow-[0_0_40px_rgba(0,0,0,0.35)] border border-[#ffffff]/15">
         <Navbar
           activeSection={route.section}
+          activeSlug={route.slug}
+          navTabs={snapshot.navTabs}
           onSelectSection={handleSelectSection}
+          onSelectTab={handleSelectTab}
         />
 
         <main className="flex-1">
@@ -382,6 +487,39 @@ export default function App() {
               ) : (
                 <div className="p-8 bg-[#FFFFFF] border border-[#dce8f5] rounded-xl text-sm text-[#595959]">
                   პროექტები ვერ მოიძებნა.
+                </div>
+              )}
+            </section>
+          )}
+          {route.section === 'page' && (
+            <section className="p-4 sm:p-7">
+              <div className="mb-5 pb-3 border-b border-[#d6e4f0] flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 min-h-[44px] rounded-lg bg-[#FFFFFF] border border-[#dce8f5] text-xs sm:text-sm font-semibold text-[#2b167a] hover:bg-[#d6eaf8] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+                >
+                  <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                  <span>უკან</span>
+                </button>
+
+                <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-[#1e7898]">
+                  {selectedTabPage?.title ??
+                    snapshot.navTabs?.find((t) => t.slug === route.slug)?.label ??
+                    'გვერდი'}
+                </h1>
+              </div>
+
+              {selectedTabPage ? (
+                <BlogEntryRenderer
+                  key={selectedTabPage.id}
+                  entry={selectedTabPage}
+                  shareSection="page"
+                  onNavigateInternalUrl={handleNavigateInternalUrl}
+                />
+              ) : (
+                <div className="p-8 bg-[#FFFFFF] border border-[#dce8f5] rounded-xl text-sm text-[#595959]">
+                  გვერდი ვერ მოიძებნა.
                 </div>
               )}
             </section>

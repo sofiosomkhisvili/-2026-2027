@@ -1,11 +1,23 @@
-import { ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ExternalLink, Link2 } from 'lucide-react';
 import { MainSection } from '../types';
+import { copyTextToClipboard } from '../utils/copyLink';
 
 interface FooterProps {
   onSelectSection: (section: MainSection) => void;
 }
 
 export function Footer({ onSelectSection }: FooterProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopySite = async () => {
+    const ok = await copyTextToClipboard(`${window.location.origin}/`);
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    }
+  };
+
   return (
     <footer className="bg-[#f4f4f4] border-t border-[#e0e8f0] px-4 sm:px-7 py-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -19,7 +31,7 @@ export function Footer({ onSelectSection }: FooterProps) {
             onClick={() => onSelectSection('home')}
             className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
-            სახლი 🏠
+            მთავარი 🏠
           </button>
           <button
             type="button"
@@ -41,6 +53,23 @@ export function Footer({ onSelectSection }: FooterProps) {
             className="hover:text-[#6188dc] hover:underline cursor-pointer"
           >
             მოსწავლეთა პროექტები 💻
+          </button>
+          <button
+            type="button"
+            onClick={handleCopySite}
+            className="inline-flex items-center gap-1 font-semibold text-[#2b167a] hover:text-[#6188dc] hover:underline cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-[#1e7898]" aria-hidden="true" />
+                <span>დაკოპირდა!</span>
+              </>
+            ) : (
+              <>
+                <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>ბმულის კოპირება</span>
+              </>
+            )}
           </button>
           <a
             href="https://roboticsclub169.blogspot.com"

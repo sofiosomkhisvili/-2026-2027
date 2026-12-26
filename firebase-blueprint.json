@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "FeedbackMessage": {
+      "title": "FeedbackMessage",
+      "description": "A feedback note, question, or idea submitted through the club website feedback widget.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "description": "Optional name of the sender (empty string when omitted).",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "message": {
+          "type": "string",
+          "description": "Feedback or question text submitted by the visitor.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "pageUrl": {
+          "type": "string",
+          "description": "Relative path and query string of the site page where the feedback was submitted.",
+          "minLength": 1,
+          "maxLength": 300,
+          "pattern": "^/.*$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Review state managed by the administrator.",
+          "enum": ["new", "read"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-assigned creation timestamp."
+        }
+      },
+      "required": ["authorName", "message", "pageUrl", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/FeedbackMessage" },
+      "description": "Publicly submittable feedback notes; readable, updatable, and deletable only by the verified club administrator."
+    }
+  }
+}

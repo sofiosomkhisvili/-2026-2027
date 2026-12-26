@@ -1,4 +1,10 @@
-export type MainSection = 'home' | 'meetings' | 'resources' | 'projects';
+export type MainSection = 'home' | 'meetings' | 'resources' | 'projects' | 'page';
+
+export interface NavTab {
+  label: string;
+  url: string;
+  slug: string;
+}
 
 export interface RawBlogEntry {
   id: string;
@@ -16,6 +22,7 @@ export interface BlogSnapshot {
   posts: RawBlogEntry[];
   pages: RawBlogEntry[];
   bloggerVideos: Record<string, string[]>;
+  navTabs?: NavTab[];
 }
 
 export interface InlineRun {

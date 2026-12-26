@@ -1,0 +1,74 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'sophio1986@gmail.com';
+    }
+
+    function isValidFeedbackMessage(data) {
+      return data.keys().hasAll(['authorName', 'message', 'pageUrl', 'status', 'createdAt'])
+        && data.keys().hasOnly(['authorName', 'message', 'pageUrl', 'status', 'createdAt'])
+        && data.authorName is string
+        && data.authorName.size() <= 80
+        && data.message is string
+        && data.message.size() >= 1
+        && data.message.size() <= 2000
+        && data.pageUrl is string
+        && data.pageUrl.size() >= 1
+        && data.pageUrl.size() <= 300
+        && data.pageUrl.matches('^/.*$')
+        && data.status is string
+        && data.status in ['new', 'read']
+        && data.createdAt is timestamp;
+    }
+
+    match /feedback/{feedbackId} {
+      // Only verified club admin can read or list feedback messages
+      allow get: if isValidId(feedbackId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Any visitor may submit a strictly validated feedback note
+      allow create: if isValidId(feedbackId)
+        && isValidFeedbackMessage(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time;
+
+      // Only verified club admin may update review status; all other fields are immutable
+      allow update: if isAdmin()
+        && isValidId(feedbackId)
+        && isValidFeedbackMessage(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status'])
+        && incoming().authorName == existing().authorName
+        && incoming().message == existing().message
+        && incoming().pageUrl == existing().pageUrl
+        && incoming().createdAt == existing().createdAt;
+
+      // Only verified club admin may delete feedback notes
+      allow delete: if isValidId(feedbackId) && isAdmin();
+    }
+  }
+}

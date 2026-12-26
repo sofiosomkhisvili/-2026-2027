@@ -8,11 +8,11 @@ import {
   Link2,
   Maximize2,
   Play,
-  Share2,
   X,
 } from 'lucide-react';
 import { MainSection, ParsedBlogEntry } from '../types';
 import { SafeImage } from './SafeImage';
+import { buildEntryShareUrl, copyTextToClipboard } from '../utils/copyLink';
 
 interface BlogEntryRendererProps {
   entry: ParsedBlogEntry;
@@ -32,61 +32,16 @@ export function BlogEntryRenderer({
     Record<string, 'run' | 'code'>
   >({});
   const [isFullscreenSim, setIsFullscreenSim] = useState(false);
-  const [copiedShare, setCopiedShare] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  const getShareUrl = () => {
-    const params = new URLSearchParams();
-    params.set('section', shareSection);
-    if (entry.slug) {
-      params.set('slug', entry.slug);
+  const handleCopyLink = async () => {
+    const ok = await copyTextToClipboard(
+      buildEntryShareUrl(shareSection, entry.slug)
+    );
+    if (ok) {
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2500);
     }
-    return `${window.location.origin}/?${params.toString()}`;
-  };
-
-  const handleCopyShareLink = async () => {
-    const url = getShareUrl();
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopiedShare(true);
-      window.setTimeout(() => setCopiedShare(false), 2500);
-    } catch {
-      const textarea = document.createElement('textarea');
-      textarea.value = url;
-      textarea.style.position = 'fixed';
-      textarea.style.opacity = '0';
-      document.body.appendChild(textarea);
-      textarea.select();
-      try {
-        document.execCommand('copy');
-        setCopiedShare(true);
-        window.setTimeout(() => setCopiedShare(false), 2500);
-      } finally {
-        document.body.removeChild(textarea);
-      }
-    }
-  };
-
-  const handleNativeShare = async () => {
-    const url = getShareUrl();
-    const summaryText = entry.paragraphs[0]
-      ?.map((r) => r.text)
-      .join('')
-      .trim()
-      .slice(0, 140);
-
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: entry.title,
-          text: summaryText || entry.title,
-          url,
-        });
-        return;
-      } catch (err) {
-        if ((err as { name?: string })?.name === 'AbortError') return;
-      }
-    }
-    await handleCopyShareLink();
   };
 
   const handleLinkClick = (
@@ -730,36 +685,25 @@ export function BlogEntryRenderer({
         </div>
       )}
 
-      {/* Share Bar */}
-      <div className="px-5 py-4 sm:px-7 border-t border-[#e8f0f8] bg-[#f8fbff] flex flex-wrap items-center justify-end gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleNativeShare}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-semibold text-white bg-[#2b167a] hover:bg-[#1e0f58] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
-          >
-            <Share2 className="w-4 h-4" aria-hidden="true" />
-            <span>გაზიარება</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-semibold text-[#2b167a] bg-[#FFFFFF] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
-          >
-            {copiedShare ? (
-              <>
-                <Check className="w-4 h-4 text-[#1e7898]" aria-hidden="true" />
-                <span>დაკოპირდა!</span>
-              </>
-            ) : (
-              <>
-                <Link2 className="w-4 h-4" aria-hidden="true" />
-                <span>ბმულის კოპირება</span>
-              </>
-            )}
-          </button>
-        </div>
+      {/* Copy Link Bar */}
+      <div className="px-5 py-3.5 sm:px-7 border-t border-[#e8f0f8] bg-[#f8fbff] flex items-center justify-end">
+        <button
+          type="button"
+          onClick={handleCopyLink}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs sm:text-sm font-semibold text-[#2b167a] bg-[#FFFFFF] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2b167a]"
+        >
+          {copiedLink ? (
+            <>
+              <Check className="w-4 h-4 text-[#1e7898]" aria-hidden="true" />
+              <span>დაკოპირდა!</span>
+            </>
+          ) : (
+            <>
+              <Link2 className="w-4 h-4" aria-hidden="true" />
+              <span>ბმულის კოპირება</span>
+            </>
+          )}
+        </button>
       </div>
 
       {/* Photo Lightbox */}

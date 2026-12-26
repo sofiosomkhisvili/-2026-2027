@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Gamepad2 } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, Gamepad2, Link2 } from 'lucide-react';
 import { MainSection, ParsedBlogEntry } from '../types';
 import { SafeImage } from './SafeImage';
 import { BLOG_ROBOT_ICON_URL } from './Navbar';
+import { buildEntryShareUrl, copyTextToClipboard } from '../utils/copyLink';
 
 interface HomeViewProps {
   homePost: ParsedBlogEntry | undefined;
@@ -36,6 +37,7 @@ export function HomeView({
   onNavigateInternalUrl,
 }: HomeViewProps) {
   const [expandedMeetingIds, setExpandedMeetingIds] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Individual meeting pages (excluding the index link-list page blog-page_548.html)
   const meetingCards = meetingEntries.filter(
@@ -44,6 +46,16 @@ export function HomeView({
 
   const toggleExpand = (id: string) => {
     setExpandedMeetingIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const handleCopy = async (id: string, url: string) => {
+    const ok = await copyTextToClipboard(url);
+    if (ok) {
+      setCopiedId(id);
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === id ? null : prev));
+      }, 2500);
+    }
   };
 
   const handleLinkClick = (
@@ -121,6 +133,24 @@ export function HomeView({
                 className="inline-flex items-center justify-center px-4 py-3 min-h-[44px] text-sm font-semibold text-[#2b167a] bg-[#f0f8ff] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 მოსწავლეთა პროექტები
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleCopy('site-home', buildEntryShareUrl('home'))}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-3 min-h-[44px] text-sm font-semibold text-[#2b167a] bg-[#FFFFFF] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedId === 'site-home' ? (
+                  <>
+                    <Check className="w-4 h-4 text-[#1e7898]" aria-hidden="true" />
+                    <span>დაკოპირდა!</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-4 h-4" aria-hidden="true" />
+                    <span>ბმულის კოპირება</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -277,14 +307,35 @@ export function HomeView({
                       <span />
                     )}
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenEntry('meetings', meeting.id)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#2b167a] hover:bg-[#1e0f58] rounded-lg transition-colors cursor-pointer"
-                    >
-                      <span>სრულად გახსნა</span>
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopy(
+                            meeting.id,
+                            buildEntryShareUrl('meetings', meeting.slug)
+                          )
+                        }
+                        title="ბმულის კოპირება"
+                        aria-label="ბმულის კოპირება"
+                        className="inline-flex items-center justify-center w-10 h-10 min-h-[40px] text-[#2b167a] bg-[#f0f8ff] border border-[#b9d8ee] hover:bg-[#d6eaf8] rounded-lg transition-colors cursor-pointer"
+                      >
+                        {copiedId === meeting.id ? (
+                          <Check className="w-4 h-4 text-[#1e7898]" aria-hidden="true" />
+                        ) : (
+                          <Link2 className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenEntry('meetings', meeting.id)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#2b167a] hover:bg-[#1e0f58] rounded-lg transition-colors cursor-pointer"
+                      >
+                        <span>სრულად გახსნა</span>
+                        <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </article>
