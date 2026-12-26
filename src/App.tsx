@@ -78,7 +78,7 @@ function parseRouteFromLocation(): AppRoute {
 }
 
 function buildRouteUrl(route: AppRoute): string {
-  if (route.section === 'home') return '/';
+  if (route.section === 'home') return './';
   const params = new URLSearchParams();
   params.set('section', route.section);
   if (
@@ -87,7 +87,7 @@ function buildRouteUrl(route: AppRoute): string {
   ) {
     params.set('slug', route.slug);
   }
-  return `/?${params.toString()}`;
+  return `./?${params.toString()}`;
 }
 
 export default function App() {

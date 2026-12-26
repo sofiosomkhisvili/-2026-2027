@@ -125,7 +125,7 @@ export function FeedbackWidget() {
           id: d.id,
           authorName: typeof data.authorName === 'string' ? data.authorName : '',
           message: typeof data.message === 'string' ? data.message : '',
-          pageUrl: typeof data.pageUrl === 'string' ? data.pageUrl : '/',
+          pageUrl: typeof data.pageUrl === 'string' ? data.pageUrl : './',
           status: data.status === 'read' ? 'read' : 'new',
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt : null,
         };
